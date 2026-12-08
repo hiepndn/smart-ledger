@@ -1,4 +1,5 @@
 import { env } from '@/shared/config/env'
+import { clearPersistedRefresh, persistRefresh, readPersistedRefresh } from '@/features/auth/lib/session-persist'
 
 export class ApiError extends Error {
   status: number
@@ -69,12 +70,24 @@ async function tryRefreshSession(): Promise<boolean> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
+        const stored = readPersistedRefresh()
         const response = await fetch(resolveUrl('/auth/refresh'), {
           method: 'POST',
           credentials: 'include',
           headers: withCsrf('POST', { 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ refreshToken: stored ?? '' }),
         })
-        return response.ok
+        if (!response.ok) {
+          if (response.status === 401) clearPersistedRefresh()
+          return false
+        }
+        try {
+          const data = (await response.json()) as { refreshToken?: string }
+          if (data.refreshToken) persistRefresh(data.refreshToken)
+        } catch {
+          // ignore parse
+        }
+        return true
       } catch {
         return false
       } finally {

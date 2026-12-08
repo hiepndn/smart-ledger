@@ -1,4 +1,5 @@
 import { ApiError, apiClient, apiFetch } from '@/shared/api/client'
+import { clearPersistedRefresh, persistRefresh, readPersistedRefresh } from '@/features/auth/lib/session-persist'
 
 export type Me = {
   id: string
@@ -14,27 +15,39 @@ export type Me = {
   debtReminderIntervalHours: number
   qrUrl: string | null
   isAdmin?: boolean
+  refreshToken?: string
 }
 
 export function fetchMe() {
   return apiClient<Me>('/auth/me')
 }
 
-export function login(body: { identifier: string; password: string }) {
-  return apiClient<Me>('/auth/login', { method: 'POST', body })
+export async function login(body: { identifier: string; password: string }) {
+  const me = await apiClient<Me>('/auth/login', { method: 'POST', body })
+  persistRefresh(me.refreshToken)
+  return me
 }
 
-export function register(body: {
+export async function register(body: {
   name: string
   email: string
   username: string
   password: string
 }) {
-  return apiClient<Me>('/auth/register', { method: 'POST', body })
+  const me = await apiClient<Me>('/auth/register', { method: 'POST', body })
+  persistRefresh(me.refreshToken)
+  return me
 }
 
-export function logout() {
-  return apiClient<{ message: string }>('/auth/logout', { method: 'POST' })
+export async function logout() {
+  try {
+    return await apiClient<{ message: string }>('/auth/logout', {
+      method: 'POST',
+      body: { refreshToken: readPersistedRefresh() ?? '' },
+    })
+  } finally {
+    clearPersistedRefresh()
+  }
 }
 
 export function updateProfile(body: {

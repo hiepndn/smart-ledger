@@ -40,6 +40,15 @@ type VerifyEmailRequest struct {
 	Token string `json:"token"`
 }
 
+type RefreshRequest struct {
+	RefreshToken string `json:"refreshToken"`
+}
+
+type RefreshResponse struct {
+	Message      string `json:"message"`
+	RefreshToken string `json:"refreshToken,omitempty"`
+}
+
 type MeResponse struct {
 	ID                        string  `json:"id"`
 	Email                     string  `json:"email"`
@@ -54,6 +63,9 @@ type MeResponse struct {
 	DebtReminderIntervalHours int     `json:"debtReminderIntervalHours"`
 	QRURL                     *string `json:"qrUrl"`
 	IsAdmin                   bool    `json:"isAdmin"`
+	// Returned on login/register so the PWA can persist across iOS process kills
+	// (HttpOnly cookies are often dropped when the Home Screen app is swiped away).
+	RefreshToken string `json:"refreshToken,omitempty"`
 }
 
 func MeFromUser(user *domain.User, qrURL string) MeResponse {

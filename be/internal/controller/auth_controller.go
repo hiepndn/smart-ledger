@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -238,7 +239,9 @@ func (c *AuthController) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.setSession(w, access, refresh)
-	httpx.JSON(w, http.StatusCreated, c.meDTO(r, user))
+	me := c.meDTO(r, user)
+	me.RefreshToken = refresh
+	httpx.JSON(w, http.StatusCreated, me)
 }
 
 func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
@@ -256,16 +259,33 @@ func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.setSession(w, access, refresh)
-	httpx.JSON(w, http.StatusOK, c.meDTO(r, user))
+	me := c.meDTO(r, user)
+	me.RefreshToken = refresh
+	httpx.JSON(w, http.StatusOK, me)
+}
+
+func (c *AuthController) readRefreshToken(r *http.Request) string {
+	if cookie, err := r.Cookie(security.RefreshCookie); err == nil && cookie.Value != "" {
+		return cookie.Value
+	}
+	var req dto.RefreshRequest
+	body, err := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+	if err != nil || len(bytes.TrimSpace(body)) == 0 {
+		return ""
+	}
+	if json.Unmarshal(body, &req) != nil {
+		return ""
+	}
+	return strings.TrimSpace(req.RefreshToken)
 }
 
 func (c *AuthController) Refresh(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie(security.RefreshCookie)
-	if err != nil || cookie.Value == "" {
+	raw := c.readRefreshToken(r)
+	if raw == "" {
 		httpx.Error(w, domain.ErrUnauthenticated)
 		return
 	}
-	access, refresh, err := c.svc.Refresh(r.Context(), cookie.Value, r.UserAgent())
+	access, refresh, err := c.svc.Refresh(r.Context(), raw, r.UserAgent())
 	if err != nil {
 		// Only drop access. Clearing refresh here races with a concurrent successful
 		// refresh (PWA cold start) and can wipe the newly issued refresh cookie.
@@ -274,12 +294,18 @@ func (c *AuthController) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.setSession(w, access, refresh)
-	httpx.JSON(w, http.StatusOK, dto.MessageResponse{Message: "ok"})
+	httpx.JSON(w, http.StatusOK, dto.RefreshResponse{Message: "ok", RefreshToken: refresh})
 }
 
 func (c *AuthController) Logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(security.RefreshCookie); err == nil {
 		c.svc.RevokeRefresh(r.Context(), cookie.Value)
+	}
+	var req dto.RefreshRequest
+	if body, err := io.ReadAll(io.LimitReader(r.Body, 8<<10)); err == nil && len(bytes.TrimSpace(body)) > 0 {
+		if json.Unmarshal(body, &req) == nil && req.RefreshToken != "" {
+			c.svc.RevokeRefresh(r.Context(), req.RefreshToken)
+		}
 	}
 	c.cookies.Clear(w, security.AccessCookie, "/")
 	c.cookies.Clear(w, security.RefreshCookie, "/")
