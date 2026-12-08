@@ -114,6 +114,55 @@ func (s *Service) Push(ctx context.Context, userID, title, body string, payload 
 	return nil
 }
 
+type PushTestResult struct {
+	Subscriptions int      `json:"subscriptions"`
+	Delivered     int      `json:"delivered"`
+	Gone          int      `json:"gone"`
+	Failed        int      `json:"failed"`
+	Errors        []string `json:"errors,omitempty"`
+}
+
+// TestPush sends through the same Render -> push service path as real alerts,
+// but reports each outcome so the client does not mistake permission for delivery.
+func (s *Service) TestPush(ctx context.Context, userID string) (*PushTestResult, error) {
+	subs, err := s.store.ListPushByUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := &PushTestResult{Subscriptions: len(subs)}
+	if s.push == nil {
+		out.Failed = len(subs)
+		out.Errors = []string{"push provider not configured"}
+		return out, nil
+	}
+	payload := map[string]any{"link": "/profile", "type": "push-test"}
+	for _, sub := range subs {
+		err := s.push.Send(
+			ctx,
+			sub.Endpoint,
+			sub.P256dh,
+			sub.Auth,
+			"Kiểm tra thông báo",
+			"Render đã gửi được thông báo đến thiết bị này.",
+			payload,
+		)
+		if err == nil {
+			out.Delivered++
+			continue
+		}
+		if errors.Is(err, usecase.ErrPushSubscriptionGone) {
+			out.Gone++
+			_ = s.store.DeletePushByEndpoint(ctx, userID, sub.Endpoint)
+		} else {
+			out.Failed++
+		}
+		if len(out.Errors) < 3 {
+			out.Errors = append(out.Errors, err.Error())
+		}
+	}
+	return out, nil
+}
+
 func (s *Service) List(ctx context.Context, userID string, limit int) ([]domain.Notification, error) {
 	return s.store.ListByUser(ctx, userID, limit)
 }

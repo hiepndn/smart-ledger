@@ -3,6 +3,7 @@ export {
   fetchUnreadCount,
   markNotificationRead,
   markAllNotificationsRead,
+  testWebPush,
 } from './api/notifications'
 export { enableWebPush, disableWebPush, syncWebPush } from './lib/push'
 export { debtReminderOptions, type NotificationDTO } from './model/types'

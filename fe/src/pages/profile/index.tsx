@@ -14,6 +14,8 @@ import {
   debtReminderOptions,
   disableWebPush,
   enableWebPush,
+  syncWebPush,
+  testWebPush,
 } from '@/features/notifications'
 import { ApiError } from '@/shared/api/client'
 import { VIET_BANKS } from '@/shared/lib/banks'
@@ -158,6 +160,35 @@ export function ProfilePage() {
       ifMounted(() =>
         setError(err instanceof Error ? err.message : 'Không tắt được thông báo đẩy.'),
       )
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
+  async function onTestPush() {
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      const status = await syncWebPush()
+      if (status !== 'on') {
+        throw new Error('Thiết bị chưa đăng ký được thông báo đẩy')
+      }
+      const result = await testWebPush()
+      if (result.delivered > 0) {
+        ifMounted(() => setOk(`Render đã gửi thành công đến ${result.delivered} thiết bị.`))
+        return
+      }
+      const detail = result.errors?.[0]
+      throw new Error(
+        result.subscriptions === 0
+          ? 'Render chưa có đăng ký push của thiết bị này'
+          : `Apple từ chối thông báo${detail ? `: ${detail}` : ''}`,
+      )
+    } catch (err) {
+      ifMounted(() => setError(err instanceof Error ? err.message : 'Không kiểm tra được thông báo đẩy.'))
     } finally {
       ifMounted(() => setBusy(false))
     }
@@ -442,6 +473,14 @@ export function ProfilePage() {
               label: opt.label,
             }))}
           />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void onTestPush()}
+            className="mr-4 text-xs font-semibold text-primary disabled:opacity-50"
+          >
+            Gửi thông báo thử
+          </button>
           <button
             type="button"
             disabled={busy}

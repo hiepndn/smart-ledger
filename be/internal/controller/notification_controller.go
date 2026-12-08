@@ -13,7 +13,7 @@ import (
 )
 
 type NotificationController struct {
-	svc        *usecasenotif.Service
+	svc         *usecasenotif.Service
 	vapidPublic string
 }
 
@@ -91,6 +91,20 @@ func (c *NotificationController) UnreadCount(w http.ResponseWriter, r *http.Requ
 
 func (c *NotificationController) VapidPublicKey(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, dto.VapidPublicKeyResponse{PublicKey: c.vapidPublic})
+}
+
+func (c *NotificationController) TestPush(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := middleware.UserID(r.Context())
+	if !ok {
+		httpx.Error(w, domain.ErrUnauthenticated)
+		return
+	}
+	result, err := c.svc.TestPush(r.Context(), actorID)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, result)
 }
 
 func (c *NotificationController) SubscribePush(w http.ResponseWriter, r *http.Request) {

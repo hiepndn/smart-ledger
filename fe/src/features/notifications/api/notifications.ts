@@ -34,3 +34,15 @@ export function unsubscribePush(endpoint: string) {
     body: { endpoint },
   })
 }
+
+export type PushTestResult = {
+  subscriptions: number
+  delivered: number
+  gone: number
+  failed: number
+  errors?: string[]
+}
+
+export function testWebPush() {
+  return apiClient<PushTestResult>('/api/v1/push/test', { method: 'POST' })
+}

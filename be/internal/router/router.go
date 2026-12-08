@@ -95,6 +95,7 @@ func New(deps Deps) http.Handler {
 				r.Get("/push/vapid-public-key", deps.Notifications.VapidPublicKey)
 				r.Post("/push/subscribe", deps.Notifications.SubscribePush)
 				r.Post("/push/unsubscribe", deps.Notifications.UnsubscribePush)
+				r.Post("/push/test", deps.Notifications.TestPush)
 			}
 
 			r.Get("/groups", deps.Groups.List)
