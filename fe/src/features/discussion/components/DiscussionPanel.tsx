@@ -88,10 +88,33 @@ export function DiscussionPanel() {
     queryClient.setQueryData(queryKeys.discussionBadge(groupId), 0)
   }, [groupId, queryClient])
 
+  function scrollToLatest(behavior: ScrollBehavior = 'auto') {
+    const el = scrollerRef.current
+    if (!el) return
+    if (behavior === 'smooth') {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+      return
+    }
+    el.scrollTop = el.scrollHeight
+  }
+
+  // First paint / group switch → jump to newest (not top of history).
+  useLayoutEffect(() => {
+    if (messagesQuery.isLoading) return
+    stickToBottom.current = true
+    scrollToLatest('auto')
+  }, [groupId, messagesQuery.isLoading, messagesQuery.isSuccess])
+
   useEffect(() => {
     if (!stickToBottom.current) return
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    scrollToLatest('smooth')
   }, [messages.length])
+
+  // Keyboard open / panel resize — keep latest in view.
+  useLayoutEffect(() => {
+    if (!liftComposer || !stickToBottom.current) return
+    scrollToLatest('auto')
+  }, [liftComposer, keyboardInset])
 
   useLayoutEffect(() => {
     const el = scrollerRef.current
@@ -156,37 +179,39 @@ export function DiscussionPanel() {
         onScroll={onScroll}
         className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-2xl bg-surface-lowest p-3 ring-1 ring-outline-variant/70 min-[900px]:p-4"
       >
-        <div ref={topSentinelRef} />
-        {hasOlder ? (
-          <button
-            type="button"
-            disabled={messagesQuery.isFetchingNextPage}
-            onClick={() => {
-              const el = scrollerRef.current
-              if (el) prevScrollHeight.current = el.scrollHeight
-              stickToBottom.current = false
-              void messagesQuery.fetchNextPage()
-            }}
-            className="mb-3 w-full rounded-lg py-1.5 text-center text-xs font-semibold text-primary disabled:text-on-surface-variant"
-          >
-            {messagesQuery.isFetchingNextPage ? 'Đang tải tin cũ…' : 'Tải tin cũ hơn'}
-          </button>
-        ) : null}
+        <div className="flex min-h-full flex-col justify-end">
+          <div ref={topSentinelRef} />
+          {hasOlder ? (
+            <button
+              type="button"
+              disabled={messagesQuery.isFetchingNextPage}
+              onClick={() => {
+                const el = scrollerRef.current
+                if (el) prevScrollHeight.current = el.scrollHeight
+                stickToBottom.current = false
+                void messagesQuery.fetchNextPage()
+              }}
+              className="mb-3 w-full rounded-lg py-1.5 text-center text-xs font-semibold text-primary disabled:text-on-surface-variant"
+            >
+              {messagesQuery.isFetchingNextPage ? 'Đang tải tin cũ…' : 'Tải tin cũ hơn'}
+            </button>
+          ) : null}
 
-        {messagesQuery.isLoading ? (
-          <p className="text-sm text-on-surface-variant">Đang tải tin nhắn…</p>
-        ) : messages.length === 0 ? (
-          <p className="text-sm text-on-surface-variant">
-            Chưa có tin nào. Gõ “đã CK nhé” hoặc @ nhắc bạn chưa chuyển.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} members={members} myMemberId={myMemberId} />
-            ))}
-          </ul>
-        )}
-        <div ref={bottomRef} />
+          {messagesQuery.isLoading ? (
+            <p className="text-sm text-on-surface-variant">Đang tải tin nhắn…</p>
+          ) : messages.length === 0 ? (
+            <p className="text-sm text-on-surface-variant">
+              Chưa có tin nào. Gõ “đã CK nhé” hoặc @ nhắc bạn chưa chuyển.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {messages.map((m) => (
+                <MessageBubble key={m.id} message={m} members={members} myMemberId={myMemberId} />
+              ))}
+            </ul>
+          )}
+          <div ref={bottomRef} />
+        </div>
       </div>
 
       {error ? (

@@ -14,8 +14,8 @@ const variants: Record<ButtonVariant, string> = {
 }
 
 const sizes: Record<ButtonSize, string> = {
-  md: 'h-10 px-4 text-sm',
-  lg: 'h-12 px-6 text-[15px]',
+  md: 'h-10 min-h-10 px-4 text-sm',
+  lg: 'h-12 min-h-12 px-6 text-[15px] leading-snug',
 }
 
 type CommonProps = {

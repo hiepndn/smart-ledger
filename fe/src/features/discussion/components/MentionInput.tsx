@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import type { MemberDTO } from '@/features/members/api/members'
 import { initials } from '@/shared/lib/initials'
@@ -36,7 +35,6 @@ export function MentionInput({
   const [mentionIds, setMentionIds] = useState<string[]>([])
   const [query, setQuery] = useState<string | null>(null)
   const [active, setActive] = useState(0)
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number } | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLUListElement>(null)
@@ -59,41 +57,6 @@ export function MentionInput({
   useEffect(() => {
     return () => setComposerFocused(false)
   }, [setComposerFocused])
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setMenuPos(null)
-      return
-    }
-    function place() {
-      const wrap = wrapRef.current
-      if (!wrap) return
-      const rect = wrap.getBoundingClientRect()
-      const itemH = 44
-      const headerH = 28
-      const emptyH = 44
-      const listH = candidates.length > 0 ? candidates.length * itemH : emptyH
-      const menuH = Math.min(headerH + listH + 8, 280)
-      const width = Math.min(rect.width, window.innerWidth - 16)
-      let left = rect.left
-      if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8)
-      // Prefer above the composer; if clipped, sit just above wrap (above keyboard).
-      let top = rect.top - 8 - menuH
-      if (top < 8) top = Math.max(8, rect.top - menuH - 8)
-      setMenuPos({ top, left, width })
-    }
-    place()
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    window.visualViewport?.addEventListener('resize', place)
-    window.visualViewport?.addEventListener('scroll', place)
-    return () => {
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
-      window.visualViewport?.removeEventListener('resize', place)
-      window.visualViewport?.removeEventListener('scroll', place)
-    }
-  }, [open, candidates.length, text])
 
   useEffect(() => {
     if (!open) return
@@ -212,70 +175,64 @@ export function MentionInput({
 
   return (
     <div ref={wrapRef} className="relative">
-      {open && menuPos
-        ? createPortal(
-            <ul
-              ref={menuRef}
-              role="listbox"
-              aria-label="Thành viên để nhắc"
-              style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
-              className="fixed z-50 overflow-hidden rounded-xl bg-white py-1 shadow-[0_8px_24px_rgb(27_28_26/0.16)] ring-1 ring-outline-variant/80"
-            >
-              <li className="px-3 py-1.5 text-[11px] font-semibold tracking-wide text-on-surface-variant uppercase">
-                Nhắc thành viên
-              </li>
-              {candidates.length === 0 ? (
-                <li className="px-3 py-2.5 text-sm text-on-surface-variant">
-                  {members.length === 0 ? 'Đang tải thành viên…' : `Không khớp “@${query}”.`}
+      {open ? (
+        <ul
+          ref={menuRef}
+          role="listbox"
+          aria-label="Thành viên để nhắc"
+          className="absolute inset-x-0 bottom-full z-50 mb-2 max-h-[min(40vh,280px)] overflow-y-auto rounded-xl bg-white py-1 shadow-[0_8px_24px_rgb(27_28_26/0.16)] ring-1 ring-outline-variant/80"
+        >
+          <li className="sticky top-0 bg-white px-3 py-1.5 text-[11px] font-semibold tracking-wide text-on-surface-variant uppercase">
+            Nhắc thành viên
+          </li>
+          {candidates.length === 0 ? (
+            <li className="px-3 py-2.5 text-sm text-on-surface-variant">
+              {members.length === 0 ? 'Đang tải thành viên…' : `Không khớp “@${query}”.`}
+            </li>
+          ) : (
+            candidates.map((m, index) => {
+              const selected = index === active
+              const mine = m.id === myMemberId || m.isMe
+              return (
+                <li key={m.id} role="option" aria-selected={selected}>
+                  <button
+                    type="button"
+                    className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm ${
+                      selected ? 'bg-surface-variant text-primary' : 'text-on-surface hover:bg-surface-low'
+                    }`}
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      insertMention(m)
+                    }}
+                    onTouchEnd={(event) => {
+                      event.preventDefault()
+                      insertMention(m)
+                    }}
+                    onMouseEnter={() => setActive(index)}
+                  >
+                    <span
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                        selected ? 'bg-primary text-on-primary' : 'bg-surface-variant text-primary'
+                      }`}
+                    >
+                      {initials(m.nickname)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        @{m.nickname}
+                        {mine ? ' (Bạn)' : ''}
+                      </span>
+                      {m.role === 'ADMIN' ? (
+                        <span className="block text-[11px] text-on-surface-variant">Trưởng nhóm</span>
+                      ) : null}
+                    </span>
+                  </button>
                 </li>
-              ) : (
-                candidates.map((m, index) => {
-                  const selected = index === active
-                  const mine = m.id === myMemberId || m.isMe
-                  return (
-                    <li key={m.id} role="option" aria-selected={selected}>
-                      <button
-                        type="button"
-                        className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${
-                          selected ? 'bg-surface-variant text-primary' : 'text-on-surface hover:bg-surface-low'
-                        }`}
-                        onMouseDown={(event) => {
-                          event.preventDefault()
-                          insertMention(m)
-                        }}
-                        onTouchEnd={(event) => {
-                          event.preventDefault()
-                          insertMention(m)
-                        }}
-                        onMouseEnter={() => setActive(index)}
-                      >
-                        <span
-                          className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-                            selected
-                              ? 'bg-primary text-on-primary'
-                              : 'bg-surface-variant text-primary'
-                          }`}
-                        >
-                          {initials(m.nickname)}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium">
-                            @{m.nickname}
-                            {mine ? ' (Bạn)' : ''}
-                          </span>
-                          {m.role === 'ADMIN' ? (
-                            <span className="block text-[11px] text-on-surface-variant">Trưởng nhóm</span>
-                          ) : null}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })
-              )}
-            </ul>,
-            document.body,
-          )
-        : null}
+              )
+            })
+          )}
+        </ul>
+      ) : null}
 
       <div className="flex items-end gap-2">
         <button
@@ -296,11 +253,9 @@ export function MentionInput({
           placeholder="Nhắn tin… gõ @ để nhắc thành viên"
           aria-autocomplete="list"
           aria-expanded={open}
-          // text-base (16px) avoids iOS focus zoom; desktop can stay slightly tighter
           className="max-h-28 min-h-11 flex-1 resize-none rounded-xl bg-surface-low px-3 py-2.5 text-base outline-none ring-1 ring-outline-variant/70 focus:ring-2 focus:ring-primary min-[900px]:text-sm"
           onFocus={() => setComposerFocused(true)}
           onBlur={() => {
-            // Delay so mention tap / @ button can run first
             window.setTimeout(() => {
               if (document.activeElement === inputRef.current) return
               if (menuRef.current?.contains(document.activeElement)) return

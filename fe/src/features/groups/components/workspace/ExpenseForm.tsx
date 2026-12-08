@@ -303,9 +303,7 @@ export function ExpenseForm({
             >
               Gỡ ảnh
             </button>
-          ) : (
-            <span className="text-[11px] text-on-surface-variant">JPEG/PNG/WebP · nén &lt;200KB</span>
-          )}
+          ) : null}
         </div>
         {receiptPreview ? (
           <img
@@ -409,13 +407,13 @@ export function ExpenseForm({
         </p>
       ) : null}
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-stretch">
         {editing ? (
           <Button
             type="button"
             variant="outline"
             size="lg"
-            className="w-full sm:w-auto"
+            className="min-h-12 w-full shrink-0 sm:w-auto"
             disabled={submitting}
             onClick={() => {
               resetCreateForm()
@@ -425,7 +423,12 @@ export function ExpenseForm({
             Huỷ sửa
           </Button>
         ) : null}
-        <Button type="submit" size="lg" className="w-full flex-1" disabled={submitting || locked}>
+        <Button
+          type="submit"
+          size="lg"
+          className="min-h-12 w-full shrink-0 py-3.5 sm:flex-1"
+          disabled={submitting || locked}
+        >
           {submitting ? 'Đang lưu…' : editing ? 'Cập nhật & Tính lại' : 'Lưu & Tính lại tối ưu'}
         </Button>
       </div>
