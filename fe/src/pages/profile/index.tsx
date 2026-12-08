@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 
 import type { AppShellContext } from '@/app/layouts/shell-context'
 import {
@@ -14,6 +14,7 @@ import {
   debtReminderOptions,
   disableWebPush,
   enableWebPush,
+  needsIosHomeScreen,
   syncWebPush,
   testWebPush,
 } from '@/features/notifications'
@@ -463,6 +464,15 @@ export function ProfilePage() {
           <p className="text-xs text-on-surface-variant">
             Chọn chu kỳ nhắc các khoản bạn còn phải trả. Đổi sang bật sẽ xin quyền thông báo đẩy để nhận khi tắt app.
           </p>
+          {needsIosHomeScreen() ? (
+            <p className="rounded-xl bg-warning-container/60 px-3 py-2 text-xs text-on-warning-container">
+              iPhone đang mở bằng Safari nên chưa nhận banner ngoài màn hình chính.{' '}
+              <Link to={routes.iosInstall} className="font-semibold underline underline-offset-2">
+                Xem ảnh các bước thêm ra Home
+              </Link>
+              .
+            </p>
+          ) : null}
           <SelectField
             label="Chu kỳ nhắc"
             value={String(reminderHours)}

@@ -19,14 +19,27 @@ function sameApplicationServerKey(current: ArrayBuffer | null, expected: Uint8Ar
   return actual.every((value, index) => value === expected[index])
 }
 
-function isStandalonePwa() {
+export function isStandalonePwa() {
   if (typeof window === 'undefined') return false
   const nav = navigator as Navigator & { standalone?: boolean }
   return window.matchMedia('(display-mode: standalone)').matches || Boolean(nav.standalone)
 }
 
+export function isIosDevice() {
+  if (typeof window === 'undefined') return false
+  return (
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
+}
+
 function isIos() {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+  return isIosDevice()
+}
+
+/** iPhone/iPad mở bằng Safari (chưa Add to Home Screen) thì Web Push không chạy. */
+export function needsIosHomeScreen() {
+  return isIosDevice() && !isStandalonePwa()
 }
 
 function readFlag(key: string) {

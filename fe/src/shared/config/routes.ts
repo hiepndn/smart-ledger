@@ -13,6 +13,7 @@ export const routes = {
   groupInfo: (groupId: string) => `/groups/${groupId}/info`,
   profile: '/profile',
   notifications: '/notifications',
+  iosInstall: '/ios-install',
   admin: '/admin',
   adminGroups: '/admin/groups',
   adminUsers: '/admin/users',

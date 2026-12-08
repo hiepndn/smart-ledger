@@ -16,6 +16,7 @@ import { HomePage } from '@/pages/home'
 import { LandingPage } from '@/pages/landing'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
+import { IosInstallPage } from '@/pages/ios-install'
 import { NotificationsPage } from '@/pages/notifications'
 import { ProfilePage } from '@/pages/profile'
 import { QuickSplitPage } from '@/pages/quick-split'
@@ -30,6 +31,7 @@ export function AppRouter() {
       <Routes>
         <Route path={routes.landing} element={<LandingPage />} />
         <Route path={routes.quickSplit} element={<QuickSplitPage />} />
+        <Route path={routes.iosInstall} element={<IosInstallPage />} />
 
         <Route element={<AuthLayout />}>
           <Route path={routes.login} element={<LoginPage />} />

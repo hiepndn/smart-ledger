@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 
 import {
+  IosPushGuideCard,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -144,6 +145,8 @@ export function NotificationsPage() {
           </button>
         ) : null}
       </div>
+
+      <IosPushGuideCard />
 
       {/* py needed: overflow-x-auto also clips overflow-y, which shears pill bottoms */}
       <div className="mt-4 flex gap-2 overflow-x-auto py-1.5">

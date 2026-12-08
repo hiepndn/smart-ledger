@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
 import { usePwaInstall } from '@/features/pwa/hooks/usePwaInstall'
+import { routes } from '@/shared/config/routes'
 
 export function PwaToasts() {
   const { canInstall, showIosTip, install, dismiss } = usePwaInstall()
@@ -38,8 +40,15 @@ export function PwaToasts() {
             <div className="min-w-0">
               <p className="font-display font-semibold">Thêm ChiaLẹ ra Home</p>
               <p className="mt-1 text-xs text-on-surface-variant">
-                Safari → nút Chia sẻ → <span className="font-semibold text-on-surface">Thêm vào Màn hình chính</span>.
+                Safari → Chia sẻ → Thêm vào Màn hình chính. Cần để nhận thông báo trên iPhone.
               </p>
+              <Link
+                to={routes.iosInstall}
+                onClick={dismiss}
+                className="mt-2 inline-flex text-xs font-semibold text-primary"
+              >
+                Xem ảnh các bước
+              </Link>
             </div>
             <button type="button" className="shrink-0 text-xs font-medium text-on-surface-variant" onClick={dismiss}>
               Đóng
