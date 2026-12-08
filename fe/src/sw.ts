@@ -5,16 +5,19 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 
 declare let self: ServiceWorkerGlobalScope
 
-void self.skipWaiting()
-clientsClaim()
+// Precache before claiming clients — claiming too early on a first install can
+// leave iOS with a blank shell while index.html is still downloading into cache.
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/api\//, /^\/auth\//, /^\/health/, /^\/internal\//],
+    denylist: [/^\/api\//, /^\/auth\//, /^\/health/, /^\/internal\//, /^\/assets\//],
   }),
 )
+
+void self.skipWaiting()
+clientsClaim()
 
 type PushData = {
   title?: string

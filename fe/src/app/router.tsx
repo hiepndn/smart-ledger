@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import { AdminLayout } from '@/app/layouts/AdminLayout'
@@ -16,7 +17,6 @@ import { HomePage } from '@/pages/home'
 import { LandingPage } from '@/pages/landing'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
-import { IosInstallPage } from '@/pages/ios-install'
 import { NotificationsPage } from '@/pages/notifications'
 import { ProfilePage } from '@/pages/profile'
 import { QuickSplitPage } from '@/pages/quick-split'
@@ -25,13 +25,32 @@ import { VerifyEmailPage } from '@/pages/verify-email'
 import { AdminGroupsPage, AdminOverviewPage, AdminUsersPage } from '@/pages/admin'
 import { routes } from '@/shared/config/routes'
 
+const IosInstallPage = lazy(() =>
+  import('@/pages/ios-install').then((m) => ({ default: m.IosInstallPage })),
+)
+
+function RouteLoading() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-on-surface-variant">
+      Đang tải…
+    </div>
+  )
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path={routes.landing} element={<LandingPage />} />
         <Route path={routes.quickSplit} element={<QuickSplitPage />} />
-        <Route path={routes.iosInstall} element={<IosInstallPage />} />
+        <Route
+          path={routes.iosInstall}
+          element={
+            <Suspense fallback={<RouteLoading />}>
+              <IosInstallPage />
+            </Suspense>
+          }
+        />
 
         <Route element={<AuthLayout />}>
           <Route path={routes.login} element={<LoginPage />} />

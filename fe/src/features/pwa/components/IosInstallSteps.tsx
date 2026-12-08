@@ -1,7 +1,7 @@
-import step1 from '@/assets/step_for_ios/step1.jfif'
-import step2 from '@/assets/step_for_ios/step2.jfif'
-import step3 from '@/assets/step_for_ios/step3.jfif'
-import step4 from '@/assets/step_for_ios/step4.jfif'
+import step1 from '@/assets/step_for_ios/step1.jpg'
+import step2 from '@/assets/step_for_ios/step2.jpg'
+import step3 from '@/assets/step_for_ios/step3.jpg'
+import step4 from '@/assets/step_for_ios/step4.jpg'
 
 const STEPS = [
   {

@@ -20,6 +20,23 @@
     />
     <title>ChiaLẹ — Đi chơi vui, chia tiền khỏi nghĩ</title>
     <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #fbf9f5;
+        color: #1b1c1a;
+      }
+      #root:empty {
+        display: grid;
+        place-items: center;
+        min-height: 100dvh;
+        font: 500 14px/1.4 system-ui, sans-serif;
+        color: #4a4455;
+      }
+      #root:empty::before {
+        content: 'Đang tải ChiaLẹ…';
+      }
       /* iOS 26/27 scroll pocket blurs ~105pt from the status bar into the header.
          theme-color does not stop it. A full-width opaque fixed strip taller than
          10px at the top edge makes WebKit paint a solid fill instead. */

@@ -18,7 +18,7 @@
       "destination": "https://smart-ledger-mo86.onrender.com/events"
     },
     {
-      "source": "/((?!api/|auth/|health|events).*)",
+      "source": "/((?!api/|auth/|health|events|assets/|sw\\.js|sw\\.mjs|workbox.*|manifest\\.webmanifest|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
