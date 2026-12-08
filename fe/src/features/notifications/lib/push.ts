@@ -12,6 +12,13 @@ function urlBase64ToUint8Array(base64String: string) {
   return out
 }
 
+function sameApplicationServerKey(current: ArrayBuffer | null, expected: Uint8Array) {
+  if (!current) return false
+  const actual = new Uint8Array(current)
+  if (actual.length !== expected.length) return false
+  return actual.every((value, index) => value === expected[index])
+}
+
 function isStandalonePwa() {
   if (typeof window === 'undefined') return false
   const nav = navigator as Navigator & { standalone?: boolean }
@@ -65,12 +72,16 @@ async function registerSubscription() {
     throw new Error('Chưa cấu hình VAPID trên máy chủ')
   }
   const reg = await navigator.serviceWorker.ready
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({
+  const applicationServerKey = urlBase64ToUint8Array(publicKey)
+  let sub = await reg.pushManager.getSubscription()
+  if (sub && !sameApplicationServerKey(sub.options.applicationServerKey, applicationServerKey)) {
+    await sub.unsubscribe()
+    sub = null
+  }
+  sub ??= await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    }))
+      applicationServerKey,
+    })
   const json = sub.toJSON()
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
     throw new Error('Không lấy được khóa đăng ký push')
@@ -98,7 +109,9 @@ export async function syncWebPush(): Promise<PushStatus> {
       await registerSubscription()
       return 'on'
     } catch {
-      return isPushEnabledOnThisDevice() ? 'on' : 'prompt'
+      writeFlag(ENABLED_KEY, false)
+      writeFlag(DISMISS_KEY, false)
+      return 'prompt'
     }
   }
   if (isPushEnabledOnThisDevice() || isPushPromptDismissed()) return 'on'
