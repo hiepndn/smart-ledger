@@ -5,7 +5,13 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, refreshSession } from '@/shared/api/client'
 import { fetchMe, logout, type Me } from '@/features/auth/api/session'
 import { UserChip } from '@/features/auth/components/UserChip'
-import { fetchUnreadCount, NotificationToasts, PushPrompt, useNotificationEvents } from '@/features/notifications'
+import {
+  fetchUnreadCount,
+  NotificationToasts,
+  PushPrompt,
+  syncWebPush,
+  useNotificationEvents,
+} from '@/features/notifications'
 import { BrandMark } from '@/shared/ui/BrandMark'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
@@ -96,6 +102,11 @@ export function AppShellLayout() {
   }, [navigate, loading])
 
   useNotificationEvents(Boolean(me))
+
+  useEffect(() => {
+    if (!me) return
+    void syncWebPush()
+  }, [me])
 
   async function signOut() {
     try {

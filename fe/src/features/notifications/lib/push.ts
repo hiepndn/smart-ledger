@@ -39,6 +39,24 @@ export async function syncWebPush(): Promise<PushStatus> {
   return 'prompt'
 }
 
+async function showLocalBanner(body: string) {
+  try {
+    const reg = await navigator.serviceWorker.ready
+    await reg.showNotification('ChiaLẹ', {
+      body,
+      icon: '/pwa-192.png',
+      badge: '/pwa-192.png',
+      tag: 'chial-push-test',
+      renotify: true,
+      data: { url: '/notifications' },
+    })
+  } catch {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification('ChiaLẹ', { body, icon: '/pwa-192.png' })
+    }
+  }
+}
+
 export async function enableWebPush(): Promise<string> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     throw new Error('Trình duyệt không hỗ trợ thông báo đẩy')
@@ -55,12 +73,12 @@ export async function enableWebPush(): Promise<string> {
     throw new Error('Chưa cấu hình VAPID trên máy chủ')
   }
   const reg = await navigator.serviceWorker.ready
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    }))
+  const existing = await reg.pushManager.getSubscription()
+  if (existing) await existing.unsubscribe().catch(() => {})
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(publicKey),
+  })
   const json = sub.toJSON()
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
     throw new Error('Không lấy được khóa đăng ký push')
@@ -70,6 +88,7 @@ export async function enableWebPush(): Promise<string> {
     p256dh: json.keys.p256dh,
     auth: json.keys.auth,
   })
+  await showLocalBanner('Thông báo hệ thống đã bật. Khi có tin mới sẽ hiện như thế này.')
   return 'Đã bật thông báo đẩy trên thiết bị này'
 }
 

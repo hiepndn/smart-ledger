@@ -25,15 +25,12 @@ export function NotificationToasts() {
     }
   }, [toasts, dismiss, paused])
 
-  async function openToast(toast: AppToast) {
+  function openToast(toast: AppToast) {
     dismiss(toast.id)
-    try {
-      await markNotificationRead(toast.id)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
-    } catch {
-      // still navigate
-    }
     navigate(toast.link?.startsWith('/') ? toast.link : routes.notifications)
+    void markNotificationRead(toast.id)
+      .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }))
+      .catch(() => {})
   }
 
   if (toasts.length === 0) return null

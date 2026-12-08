@@ -123,7 +123,7 @@ export function DiscussionPanel() {
 
   useEffect(() => {
     if (!stickToBottom.current) return
-    scrollToLatest('smooth')
+    scrollToLatest('auto')
   }, [messages.length, typingLabel])
 
   // Keyboard open / panel resize — keep latest in view.
@@ -250,7 +250,6 @@ export function DiscussionPanel() {
         <MentionInput
           members={members}
           myMemberId={myMemberId}
-          disabled={mutation.isPending}
           onSend={({ text, mentionIds }) => mutation.mutate({ body: text, mentionIds })}
           onTyping={() => {
             void signalTyping(groupId).catch(() => {})

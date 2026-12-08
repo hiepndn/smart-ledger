@@ -77,9 +77,12 @@ func (s *Service) Notify(ctx context.Context, userID string, notifType string, p
 	if b, ok := payload["body"].(string); ok && b != "" {
 		body = b
 	}
-	// Always attempt Web Push. A backgrounded iOS PWA often still has an SSE
-	// socket open, so skipping push here used to swallow notifications.
-	return s.Push(ctx, userID, title, body, payload)
+	// Web Push is HTTP to Apple/FCM — never block the request / SSE path.
+	pushCtx := context.WithoutCancel(ctx)
+	go func() {
+		_ = s.Push(pushCtx, userID, title, body, payload)
+	}()
+	return nil
 }
 
 func (s *Service) Push(ctx context.Context, userID, title, body string, payload map[string]any) error {

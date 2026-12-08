@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 
@@ -8,7 +8,6 @@ import {
   markNotificationRead,
   type NotificationDTO,
 } from '@/features/notifications'
-import { ApiError } from '@/shared/api/client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
@@ -22,10 +21,17 @@ const MONEY_TYPES = new Set([
   'SESSION_SETTLING',
 ])
 
+type NotificationListCache = {
+  notifications: NotificationDTO[]
+  unreadCount: number
+}
+
 export function NotificationsPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<FilterTab>('all')
+  const [openingId, setOpeningId] = useState<string | null>(null)
+  const openingRef = useRef<string | null>(null)
 
   const listQuery = useQuery({
     queryKey: queryKeys.notifications,
@@ -34,8 +40,25 @@ export function NotificationsPage() {
 
   const markOne = useMutation({
     mutationFn: markNotificationRead,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.notifications })
+      queryClient.setQueryData<NotificationListCache>(queryKeys.notifications, (prev) => {
+        if (!prev) return prev
+        const target = prev.notifications.find((n) => n.id === id)
+        if (!target || target.readAt) return prev
+        return {
+          notifications: prev.notifications.map((n) =>
+            n.id === id ? { ...n, readAt: new Date().toISOString() } : n,
+          ),
+          unreadCount: Math.max(0, prev.unreadCount - 1),
+        }
+      })
+      queryClient.setQueryData<{ unreadCount: number }>([...queryKeys.notifications, 'unread'], (prev) => ({
+        unreadCount: Math.max(0, (prev?.unreadCount ?? 1) - 1),
+      }))
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
     },
   })
 
@@ -57,21 +80,18 @@ export function NotificationsPage() {
 
   const groups = useMemo(() => groupByDay(filtered), [filtered])
 
-  async function ensureRead(n: NotificationDTO) {
-    if (n.readAt) return
-    try {
-      await markOne.mutateAsync(n.id)
-    } catch (err) {
-      if (!(err instanceof ApiError)) {
-        // ignore
-      }
-    }
-  }
-
-  async function openItem(n: NotificationDTO) {
-    await ensureRead(n)
+  function openItem(n: NotificationDTO) {
+    if (openingRef.current) return
+    openingRef.current = n.id
+    setOpeningId(n.id)
+    if (!n.readAt) markOne.mutate(n.id)
     const link = typeof n.payload.link === 'string' ? n.payload.link : null
-    if (link?.startsWith('/')) navigate(link)
+    if (link?.startsWith('/')) {
+      navigate(link)
+      return
+    }
+    openingRef.current = null
+    setOpeningId(null)
   }
 
   function goBack() {
@@ -162,12 +182,9 @@ export function NotificationsPage() {
                   <li key={n.id}>
                     <NotificationCard
                       notification={n}
-                      onOpen={() => void openItem(n)}
-                      onPrimary={async () => {
-                        await ensureRead(n)
-                        const link = typeof n.payload.link === 'string' ? n.payload.link : null
-                        if (link?.startsWith('/')) navigate(link)
-                      }}
+                      busy={openingId === n.id}
+                      onOpen={() => openItem(n)}
+                      onPrimary={() => openItem(n)}
                     />
                   </li>
                 ))}
@@ -206,12 +223,14 @@ function FilterChip({
 
 function NotificationCard({
   notification: n,
+  busy,
   onOpen,
   onPrimary,
 }: {
   notification: NotificationDTO
+  busy?: boolean
   onOpen: () => void
-  onPrimary: () => void | Promise<void>
+  onPrimary: () => void
 }) {
   const unread = !n.readAt
   const title = typeof n.payload.title === 'string' ? n.payload.title : typeLabel(n.type)
@@ -230,7 +249,12 @@ function NotificationCard({
           : 'bg-surface-low ring-1 ring-transparent'
       }`}
     >
-      <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 text-left">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onOpen}
+        className="flex w-full items-start gap-3 text-left disabled:opacity-70"
+      >
         <span
           className={`flex size-10 shrink-0 items-center justify-center rounded-full ${visual.bg}`}
           aria-hidden
@@ -260,13 +284,14 @@ function NotificationCard({
               key={action.label}
               type="button"
               variant={action.variant}
+              disabled={busy}
               className={actions.length === 1 ? 'w-full' : 'flex-1'}
               onClick={(e) => {
                 e.stopPropagation()
-                void onPrimary()
+                onPrimary()
               }}
             >
-              {action.label}
+              {busy ? 'Đang mở…' : action.label}
             </Button>
           ))}
         </div>

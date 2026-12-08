@@ -45,16 +45,13 @@ self.addEventListener('push', (event) => {
         if (text) body = text
       }
 
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      if (windows.some((c) => (c as WindowClient).visibilityState === 'visible')) {
-        return
-      }
-
       await self.registration.showNotification(title, {
         body,
         data: { url },
         icon: '/pwa-192.png',
         badge: '/pwa-192.png',
+        tag: url,
+        renotify: true,
       })
     })(),
   )

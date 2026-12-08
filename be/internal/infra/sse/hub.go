@@ -4,9 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
+
+// Proxies (Vite/Vercel) often buffer small SSE frames. Padding forces a flush.
+var ssePad = strings.Repeat(" ", 2048)
 
 type client struct {
 	w       http.ResponseWriter
@@ -48,7 +52,7 @@ func writeEvent(w http.ResponseWriter, flusher http.Flusher, eventID, eventType 
 	if err != nil {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "id: %s\nevent: %s\ndata: %s\n\n", eventID, eventType, data)
+	_, _ = fmt.Fprintf(w, "id: %s\nevent: %s\ndata: %s\n:%s\n\n", eventID, eventType, data, ssePad)
 	flusher.Flush()
 }
 

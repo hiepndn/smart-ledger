@@ -53,7 +53,7 @@ export function MentionInput({
     typingTimer.current = window.setTimeout(() => {
       typingCooldowned.current = false
       typingTimer.current = null
-    }, 1800)
+    }, 700)
   }
 
   useEffect(() => {

@@ -6,18 +6,20 @@ const DISMISS_KEY = 'chial.push.prompt.dismissed'
 
 export function PushPrompt() {
   const [show, setShow] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     void syncWebPush().then((status) => {
       if (cancelled) return
-      if (status !== 'prompt') return
+      if (status === 'on' || status === 'denied' || status === 'unsupported') return
       try {
-        if (localStorage.getItem(DISMISS_KEY) === '1') return
+        if (status === 'prompt' && localStorage.getItem(DISMISS_KEY) === '1') return
       } catch {
         // ignore
       }
-      setShow(true)
+      if (status === 'need-pwa' || status === 'prompt') setShow(true)
     })
     return () => {
       cancelled = true
@@ -33,21 +35,27 @@ export function PushPrompt() {
     >
       <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-surface-lowest px-4 py-3 text-sm text-on-surface shadow-[0_8px_24px_rgb(27_28_26/0.14)] ring-1 ring-outline-variant/80">
         <p className="min-w-0 flex-1">
-          <span className="font-display font-semibold">Bật thông báo</span>
+          <span className="font-display font-semibold">Bật thông báo hệ thống</span>
           <span className="mt-0.5 block text-xs text-on-surface-variant">
-            Nhận tin nhắn và khoản chi khi đã tắt app.
+            {error ?? 'Hiện banner như Zalo/Messenger khi có tin mới — kể cả đang mở app.'}
           </span>
         </p>
         <button
           type="button"
-          className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary"
+          disabled={busy}
+          className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-50"
           onClick={() => {
+            setBusy(true)
+            setError(null)
             void enableWebPush()
               .then(() => setShow(false))
-              .catch(() => setShow(false))
+              .catch((err: unknown) => {
+                setError(err instanceof Error ? err.message : 'Không bật được thông báo')
+                setBusy(false)
+              })
           }}
         >
-          Bật
+          {busy ? 'Đang bật…' : 'Bật'}
         </button>
         <button
           type="button"

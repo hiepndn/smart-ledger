@@ -114,6 +114,12 @@ func (s *Service) Send(ctx context.Context, actorID, groupID string, in SendInpu
 				"link":      link,
 			})
 		}
+		pushPayload := map[string]any{
+			"groupId":   groupID,
+			"messageId": msg.ID,
+			"memberId":  me.ID,
+			"link":      link,
+		}
 		for _, m := range members {
 			if m.UserID == "" || m.UserID == actorID {
 				continue
@@ -121,12 +127,10 @@ func (s *Service) Send(ctx context.Context, actorID, groupID string, in SendInpu
 			if _, ok := mentioned[m.UserID]; ok {
 				continue
 			}
-			_ = s.notify.Push(ctx, m.UserID, "Tin nhắn mới", preview, map[string]any{
-				"groupId":   groupID,
-				"messageId": msg.ID,
-				"memberId":  me.ID,
-				"link":      link,
-			})
+			userID := m.UserID
+			go func() {
+				_ = s.notify.Push(context.Background(), userID, "Tin nhắn mới", preview, pushPayload)
+			}()
 		}
 	}
 	return msg, nil

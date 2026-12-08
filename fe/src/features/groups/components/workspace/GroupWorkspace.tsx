@@ -2,7 +2,6 @@ import { Outlet, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
 import type { AppShellContext } from '@/app/layouts/shell-context'
-import { useGroupEvents } from '@/features/discussion/hooks/useGroupEvents'
 import { getGroup } from '@/features/groups/api/groups'
 import { listMembers } from '@/features/members/api/members'
 import { listSessions } from '@/features/sessions/api/sessions'
@@ -19,7 +18,6 @@ export function GroupWorkspace() {
   const shell = useOutletContext<AppShellContext>()
   const { groupId = '' } = useParams()
   const composerFocused = useUiStore((s) => s.composerFocused)
-  useGroupEvents(Boolean(groupId))
 
   const groupQuery = useQuery({
     queryKey: queryKeys.group(groupId),
