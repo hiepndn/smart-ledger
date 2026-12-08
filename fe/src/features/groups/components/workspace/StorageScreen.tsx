@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 
@@ -382,7 +382,7 @@ function TabChip({
 }: {
   active: boolean
   onClick: () => void
-  children: string
+  children: ReactNode
 }) {
   return (
     <button

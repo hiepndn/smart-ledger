@@ -161,7 +161,7 @@ function FilterChip({
 }: {
   active: boolean
   onClick: () => void
-  children: string
+  children: ReactNode
 }) {
   return (
     <button

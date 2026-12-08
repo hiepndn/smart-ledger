@@ -28,10 +28,16 @@ export function DiscussionPanel() {
   const [error, setError] = useState<string | null>(null)
   const myMemberId = members.find((m) => m.isMe)?.id ?? null
 
-  const messagesQuery = useInfiniteQuery({
+  const messagesQuery = useInfiniteQuery<
+    MessagePage,
+    Error,
+    InfiniteData<MessagePage, string | undefined>,
+    ReturnType<typeof queryKeys.messages>,
+    string | undefined
+  >({
     queryKey: queryKeys.messages(groupId),
     queryFn: ({ pageParam }) => listMessages(groupId, pageParam),
-    initialPageParam: undefined as string | undefined,
+    initialPageParam: undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
     enabled: Boolean(groupId),
   })
