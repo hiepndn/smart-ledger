@@ -36,7 +36,7 @@ export function TextField({
         {leading ? <span className="text-on-surface-variant">{leading}</span> : null}
         <input
           id={inputId}
-          className="min-w-0 flex-1 bg-transparent text-sm text-on-surface outline-none placeholder:text-outline disabled:text-on-surface-variant"
+          className="min-w-0 flex-1 bg-transparent text-base text-on-surface outline-none placeholder:text-outline disabled:text-on-surface-variant min-[900px]:text-sm"
           {...input}
         />
         {trailing}

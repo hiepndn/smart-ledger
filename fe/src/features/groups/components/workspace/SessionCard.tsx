@@ -175,7 +175,7 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
                   }
                 }}
                 onBlur={() => void saveTitle()}
-                className="min-w-0 flex-1 rounded-lg bg-white px-2 py-1.5 font-display text-sm font-semibold text-on-surface outline-none ring-2 ring-primary"
+                className="min-w-0 flex-1 rounded-lg bg-white px-2 py-1.5 font-display text-base font-semibold text-on-surface outline-none ring-2 ring-primary min-[900px]:text-sm"
                 aria-label="Tên buổi"
               />
               <span className="shrink-0 text-xs text-on-surface-variant">

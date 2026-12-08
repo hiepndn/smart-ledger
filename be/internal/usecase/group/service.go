@@ -34,6 +34,7 @@ type GroupStore interface {
 	ListForUser(ctx context.Context, userID string) ([]domain.GroupListItem, error)
 	ListMembers(ctx context.Context, groupID string) ([]domain.MemberProfile, error)
 	FindMemberByUser(ctx context.Context, groupID, userID string) (*domain.GroupMember, error)
+	FindMemberByID(ctx context.Context, id string) (*domain.GroupMember, error)
 	SoftDeleteMember(ctx context.Context, id string) error
 	SoftDelete(ctx context.Context, id string, freedInviteCode string) error
 	UpdateGroup(ctx context.Context, g *domain.Group) error
@@ -343,6 +344,39 @@ func (s *Service) Leave(ctx context.Context, actorID, groupID string) error {
 		}
 	}
 	return s.groups.SoftDeleteMember(ctx, me.ID)
+}
+
+func (s *Service) RemoveMember(ctx context.Context, actorID, groupID, memberID string) error {
+	if _, err := s.requireMember(ctx, actorID, groupID); err != nil {
+		return err
+	}
+	actor, err := s.groups.FindMemberByUser(ctx, groupID, actorID)
+	if err != nil {
+		return err
+	}
+	if actor.Role != domain.MemberRoleAdmin {
+		return domain.NewError(domain.ErrForbidden, "Chỉ trưởng nhóm được xoá thành viên")
+	}
+	target, err := s.groups.FindMemberByID(ctx, memberID)
+	if err != nil {
+		return err
+	}
+	if target.GroupID != groupID {
+		return domain.ErrNotFound
+	}
+	if target.UserID == actorID {
+		return domain.NewError(domain.ErrInvalidState, "Dùng Rời nhóm để tự thoát")
+	}
+	if target.Role == domain.MemberRoleAdmin {
+		n, err := s.groups.CountAdmins(ctx, groupID)
+		if err != nil {
+			return err
+		}
+		if n <= 1 {
+			return domain.NewError(domain.ErrInvalidState, "Không thể xoá trưởng nhóm cuối cùng")
+		}
+	}
+	return s.groups.SoftDeleteMember(ctx, target.ID)
 }
 
 func (s *Service) Delete(ctx context.Context, actorID, groupID string) error {

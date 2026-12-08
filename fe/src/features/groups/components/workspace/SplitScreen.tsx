@@ -95,9 +95,6 @@ export function SplitScreen() {
       <header className="flex items-start justify-between gap-3 min-[900px]:hidden">
         <div className="min-w-0">
           <BackLink to={routes.home}>{group.name}</BackLink>
-          <p className="mt-1 text-xs text-on-surface-variant">
-            {group.memberCount} thành viên · Mã: {group.inviteCode}
-          </p>
         </div>
         <Link
           to={routes.groupInfo(groupId)}
@@ -117,9 +114,6 @@ export function SplitScreen() {
               {group.inviteCode}
             </span>
           </div>
-          <p className="mt-1 text-sm text-on-surface-variant">
-            {group.memberCount} thành viên · Quản lý thông tin nhóm & Chia tiền thông minh theo từng buổi chơi
-          </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button to={routes.groupInfo(groupId)} variant="outline">

@@ -157,7 +157,7 @@ export function CreateGroupForm() {
             placeholder="@username"
             autoCapitalize="none"
             autoCorrect="off"
-            className="h-11 min-w-0 flex-1 rounded-lg bg-background px-3 text-sm outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary"
+            className="h-11 min-w-0 flex-1 rounded-lg bg-background px-3 text-base outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary min-[900px]:text-sm"
           />
           <Button
             type="button"

@@ -123,6 +123,18 @@ func (m *memGroups) FindMemberByUser(_ context.Context, groupID, userID string) 
 	return nil, domain.ErrNotFound
 }
 
+func (m *memGroups) FindMemberByID(_ context.Context, id string) (*domain.GroupMember, error) {
+	for _, members := range m.members {
+		for _, mem := range members {
+			if mem.ID == id && mem.DeletedAt == nil {
+				cp := *mem
+				return &cp, nil
+			}
+		}
+	}
+	return nil, domain.ErrNotFound
+}
+
 func (m *memGroups) SoftDeleteMember(_ context.Context, id string) error {
 	now := usecase.RealClock{}.Now()
 	for gid, members := range m.members {

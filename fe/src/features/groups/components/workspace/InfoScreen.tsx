@@ -3,7 +3,13 @@ import { useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api/client'
-import { addMemberByUsername, deleteGroup, leaveGroup, renameGroup } from '@/features/members/api/members'
+import {
+  addMemberByUsername,
+  deleteGroup,
+  leaveGroup,
+  removeMember,
+  renameGroup,
+} from '@/features/members/api/members'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
@@ -110,6 +116,21 @@ export function InfoScreen() {
     }
   }
 
+  async function onRemoveMember(memberId: string, nickname: string) {
+    if (!window.confirm(`Xoá “${nickname}” khỏi nhóm?`)) return
+    setError(null)
+    setBusy(true)
+    try {
+      await removeMember(groupId, memberId)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.members(groupId) })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không xoá được thành viên.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const inviteCard = (
     <section className="rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70">
       <p className="text-xs font-medium tracking-wide text-on-surface-variant uppercase">Mã mời tham gia nhóm</p>
@@ -135,13 +156,15 @@ export function InfoScreen() {
         <h2 className="font-display text-base font-semibold text-on-surface">
           Thành viên trong nhóm ({members.length})
         </h2>
-        <button
-          type="button"
-          onClick={() => setShowAdd((v) => !v)}
-          className="text-xs font-semibold text-primary"
-        >
-          Thêm nhanh
-        </button>
+        {isAdmin ? (
+          <button
+            type="button"
+            onClick={() => setShowAdd((v) => !v)}
+            className="text-xs font-semibold text-primary"
+          >
+            Thêm nhanh
+          </button>
+        ) : null}
       </div>
       {showAdd ? (
         <form onSubmit={(e) => void onAddMember(e)} className="mt-3 space-y-2">
@@ -152,7 +175,7 @@ export function InfoScreen() {
               placeholder="@username hoặc tên đăng nhập"
               autoCapitalize="none"
               autoCorrect="off"
-              className="h-10 min-w-0 flex-1 rounded-lg px-3 text-sm ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary"
+              className="h-10 min-w-0 flex-1 rounded-lg px-3 text-base ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary min-[900px]:text-sm"
             />
             <Button type="submit" disabled={busy || !username.trim()}>
               Thêm
@@ -176,6 +199,16 @@ export function InfoScreen() {
             <span className="text-xs text-on-surface-variant">
               {m.role === 'ADMIN' ? 'Trưởng nhóm' : 'Thành viên'}
             </span>
+            {isAdmin && !m.isMe ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void onRemoveMember(m.id, m.nickname)}
+                className="shrink-0 text-xs font-semibold text-error disabled:opacity-50"
+              >
+                Xoá
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -238,9 +271,11 @@ export function InfoScreen() {
             Quản lý thành viên, mã mời và lịch sử các buổi đi chơi của nhóm.
           </p>
         </div>
-        <Button type="button" onClick={() => setShowAdd(true)}>
-          Thêm thành viên
-        </Button>
+        {isAdmin ? (
+          <Button type="button" onClick={() => setShowAdd(true)}>
+            Thêm thành viên
+          </Button>
+        ) : null}
       </header>
 
       {renaming ? (
@@ -248,7 +283,7 @@ export function InfoScreen() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-11 min-w-0 flex-1 rounded-lg px-3 text-sm ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary"
+            className="h-11 min-w-0 flex-1 rounded-lg px-3 text-base ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary min-[900px]:text-sm"
           />
           <Button type="submit" disabled={busy}>
             Lưu

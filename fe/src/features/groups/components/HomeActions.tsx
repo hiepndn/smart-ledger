@@ -73,7 +73,7 @@ export function useHomeActions() {
         autoCorrect="off"
         spellCheck={false}
         aria-label="Mã mời"
-        className="font-mono h-10 min-w-0 flex-1 rounded-lg bg-background px-3 text-sm tracking-wider outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary"
+        className="font-mono h-10 min-w-0 flex-1 rounded-lg bg-background px-3 text-base tracking-wider outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary min-[900px]:text-sm"
       />
       <Button type="submit" className="h-10 px-4 text-sm" disabled={busy}>
         Vào

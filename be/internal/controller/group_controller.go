@@ -196,6 +196,19 @@ func (c *GroupController) Leave(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (c *GroupController) RemoveMember(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := middleware.UserID(r.Context())
+	if !ok {
+		httpx.Error(w, domain.ErrUnauthenticated)
+		return
+	}
+	if err := c.svc.RemoveMember(r.Context(), actorID, chi.URLParam(r, "groupID"), chi.URLParam(r, "memberID")); err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (c *GroupController) Delete(w http.ResponseWriter, r *http.Request) {
 	actorID, ok := middleware.UserID(r.Context())
 	if !ok {

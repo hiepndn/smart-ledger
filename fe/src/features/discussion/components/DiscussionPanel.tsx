@@ -165,13 +165,11 @@ export function DiscussionPanel() {
       <header className={`shrink-0 min-[900px]:hidden ${liftComposer ? 'hidden' : ''}`}>
         <BackLink to={routes.group(groupId)}>{group.name}</BackLink>
         <h1 className="mt-2 font-display text-xl font-bold text-on-surface">Thảo luận</h1>
-        <p className="mt-1 text-xs text-on-surface-variant">Nhắc bạn bè chưa CK bằng @tag</p>
+        <p className="mt-1 text-xs text-on-surface-variant">Nhắc bạn bè bằng @tag</p>
       </header>
       <header className="hidden shrink-0 min-[900px]:block">
         <h1 className="font-display text-[28px] font-bold tracking-[-0.25px] text-on-surface">Thảo luận</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">
-          Nhắn nhanh trong nhóm · @tag để nhắc người chưa chuyển khoản
-        </p>
+        <p className="mt-1 text-sm text-on-surface-variant">Nhắc bạn bè bằng @tag</p>
       </header>
 
       <div
@@ -201,7 +199,7 @@ export function DiscussionPanel() {
             <p className="text-sm text-on-surface-variant">Đang tải tin nhắn…</p>
           ) : messages.length === 0 ? (
             <p className="text-sm text-on-surface-variant">
-              Chưa có tin nào. Gõ “đã CK nhé” hoặc @ nhắc bạn chưa chuyển.
+              chưa có tin nhắn nào, mời bạn mở lòng để được đáp lại
             </p>
           ) : (
             <ul className="space-y-3">

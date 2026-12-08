@@ -129,7 +129,7 @@ export function SelectField({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-12 w-full items-center justify-between gap-2 rounded-lg bg-white py-2 pr-3 pl-3 text-left text-sm outline-none ring-1 ring-inset disabled:bg-surface-high disabled:text-on-surface-variant ${
+        className={`flex h-12 w-full items-center justify-between gap-2 rounded-lg bg-white py-2 pr-3 pl-3 text-left text-base outline-none ring-1 ring-inset disabled:bg-surface-high disabled:text-on-surface-variant min-[900px]:text-sm ${
           error
             ? 'ring-error focus:ring-2 focus:ring-error'
             : open
@@ -158,7 +158,7 @@ export function SelectField({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={searchPlaceholder}
-                    className="h-9 w-full rounded-md bg-surface-low px-2.5 text-sm text-on-surface outline-none ring-1 ring-outline-variant/70 placeholder:text-on-surface-variant focus:ring-2 focus:ring-primary"
+                    className="h-9 w-full rounded-md bg-surface-low px-2.5 text-base text-on-surface outline-none ring-1 ring-outline-variant/70 placeholder:text-on-surface-variant focus:ring-2 focus:ring-primary min-[900px]:text-sm"
                     aria-label={searchPlaceholder}
                   />
                 </div>

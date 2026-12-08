@@ -250,7 +250,7 @@ export function MentionInput({
           value={text}
           rows={1}
           disabled={disabled}
-          placeholder="Nhắn tin… gõ @ để nhắc thành viên"
+          placeholder=""
           aria-autocomplete="list"
           aria-expanded={open}
           className="max-h-28 min-h-11 flex-1 resize-none rounded-xl bg-surface-low px-3 py-2.5 text-base outline-none ring-1 ring-outline-variant/70 focus:ring-2 focus:ring-primary min-[900px]:text-sm"

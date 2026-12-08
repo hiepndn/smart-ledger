@@ -34,6 +34,10 @@ export function leaveGroup(groupId: string) {
   return apiClient<void>(`/api/v1/groups/${groupId}/leave`, { method: 'POST' })
 }
 
+export function removeMember(groupId: string, memberId: string) {
+  return apiClient<void>(`/api/v1/groups/${groupId}/members/${memberId}`, { method: 'DELETE' })
+}
+
 export function deleteGroup(groupId: string) {
   return apiClient<void>(`/api/v1/groups/${groupId}`, { method: 'DELETE' })
 }

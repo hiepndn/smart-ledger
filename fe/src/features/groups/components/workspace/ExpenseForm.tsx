@@ -259,7 +259,7 @@ export function ExpenseForm({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             disabled={locked}
-            className="mt-1.5 h-11 w-full rounded-lg bg-white px-3 text-sm text-on-surface outline-none ring-1 ring-inset ring-outline-variant focus:ring-2 focus:ring-primary disabled:bg-surface-high disabled:text-on-surface-variant"
+            className="mt-1.5 h-11 w-full rounded-lg bg-white px-3 text-base text-on-surface outline-none ring-1 ring-inset ring-outline-variant focus:ring-2 focus:ring-primary disabled:bg-surface-high disabled:text-on-surface-variant min-[900px]:text-sm"
           />
         </label>
         <SelectField
@@ -379,7 +379,7 @@ export function ExpenseForm({
                   value={percents[m.id] ?? ''}
                   disabled={locked}
                   onChange={(e) => setPercents((p) => ({ ...p, [m.id]: e.target.value.replace(/[^\d]/g, '') }))}
-                  className="font-mono h-8 w-16 rounded-md bg-white px-2 text-right text-sm text-on-surface outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary"
+                  className="font-mono h-9 w-16 rounded-md bg-white px-2 text-right text-base text-on-surface outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary min-[900px]:h-8 min-[900px]:text-sm"
                   placeholder="%"
                 />
               ) : null}
@@ -389,7 +389,7 @@ export function ExpenseForm({
                   value={exacts[m.id] ?? ''}
                   disabled={locked}
                   onChange={(e) => setExacts((p) => ({ ...p, [m.id]: formatDongInput(e.target.value) }))}
-                  className="font-mono h-8 w-24 rounded-md bg-white px-2 text-right text-sm text-on-surface outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary"
+                  className="font-mono h-9 w-24 rounded-md bg-white px-2 text-right text-base text-on-surface outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary min-[900px]:h-8 min-[900px]:text-sm"
                 />
               ) : (
                 <span className="font-mono text-sm text-on-surface-variant">

@@ -73,6 +73,15 @@ body {
   font-family: var(--font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS Safari zooms focused controls under 16px — keep form text ≥16 everywhere */
+input,
+textarea,
+select {
+  font-size: 16px;
 }
 
 /* Floating / overlay scrollbar (WebKit) */

@@ -152,7 +152,7 @@ export function AdminLayout() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm tên, email, mã nhóm…"
-              className="h-10 w-full rounded-lg bg-surface-lowest pr-3 pl-9 text-sm text-on-surface outline-none ring-1 ring-outline-variant/70 placeholder:text-outline focus:ring-2 focus:ring-primary"
+              className="h-10 w-full rounded-lg bg-surface-lowest pr-3 pl-9 text-base text-on-surface outline-none ring-1 ring-outline-variant/70 placeholder:text-outline focus:ring-2 focus:ring-primary min-[900px]:text-sm"
             />
           </label>
           <nav className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-surface-container p-1">
@@ -196,7 +196,7 @@ export function AdminLayout() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm tên, email, mã nhóm…"
-                className="h-10 w-full rounded-lg bg-surface-lowest pr-3 pl-9 text-sm text-on-surface outline-none ring-1 ring-outline-variant/70 placeholder:text-outline focus:ring-2 focus:ring-primary"
+                className="h-10 w-full rounded-lg bg-surface-lowest pr-3 pl-9 text-base text-on-surface outline-none ring-1 ring-outline-variant/70 placeholder:text-outline focus:ring-2 focus:ring-primary min-[900px]:text-sm"
               />
             </label>
           </div>
