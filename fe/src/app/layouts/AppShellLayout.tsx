@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
-import { ApiError } from '@/shared/api/client'
+import { ApiError, refreshSession } from '@/shared/api/client'
 import { fetchMe, logout, type Me } from '@/features/auth/api/session'
 import { UserChip } from '@/features/auth/components/UserChip'
 import { fetchUnreadCount, NotificationToasts, useNotificationEvents } from '@/features/notifications'
@@ -33,6 +33,8 @@ export function AppShellLayout() {
     async function loadSession() {
       setSessionError(false)
       try {
+        // PWA cold start: access cookie often expired; warm refresh first (CSRF-exempt).
+        await refreshSession()
         const user = await fetchMe()
         if (!cancelled) {
           setMe(user)
@@ -44,7 +46,7 @@ export function AppShellLayout() {
           navigate(routes.login, { replace: true })
           return
         }
-        // Network / transient — keep trying; do not treat as logout.
+        // Network / Render cold start — keep trying; do not treat as logout.
         setMe(null)
         setSessionError(true)
         setLoading(false)
@@ -57,13 +59,15 @@ export function AppShellLayout() {
     }
   }, [navigate])
 
-  // Resume after backgrounding / bfcache: re-validate; refresh kicks in on 401.
+  // Resume after backgrounding / bfcache — skip while initial load still running.
   useEffect(() => {
+    if (loading) return
     let busy = false
     async function resume() {
       if (busy || document.visibilityState !== 'visible') return
       busy = true
       try {
+        await refreshSession()
         const user = await fetchMe()
         setMe(user)
         setSessionError(false)
@@ -89,7 +93,7 @@ export function AppShellLayout() {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [navigate])
+  }, [navigate, loading])
 
   useNotificationEvents(Boolean(me))
 

@@ -34,12 +34,15 @@ func (s CookieSettings) ClearReadable(w http.ResponseWriter, name, path string) 
 }
 
 func (s CookieSettings) set(w http.ResponseWriter, name, value string, maxAge time.Duration, path string, httpOnly bool) {
+	// Set both MaxAge and Expires — iOS standalone PWA is flaky with MaxAge-only.
+	secs := int(maxAge.Seconds())
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     path,
 		Domain:   s.domain(),
-		MaxAge:   int(maxAge.Seconds()),
+		MaxAge:   secs,
+		Expires:  time.Now().Add(maxAge),
 		HttpOnly: httpOnly,
 		Secure:   s.Secure,
 		SameSite: http.SameSiteLaxMode,
@@ -53,6 +56,7 @@ func (s CookieSettings) clear(w http.ResponseWriter, name, path string, httpOnly
 		Path:     path,
 		Domain:   s.domain(),
 		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
 		HttpOnly: httpOnly,
 		Secure:   s.Secure,
 		SameSite: http.SameSiteLaxMode,

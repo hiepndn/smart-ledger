@@ -85,6 +85,11 @@ async function tryRefreshSession(): Promise<boolean> {
   return refreshPromise
 }
 
+/** Soft refresh for PWA cold start — keeps long-lived refresh cookie warm. */
+export function refreshSession(): Promise<boolean> {
+  return tryRefreshSession()
+}
+
 async function parseError(response: Response): Promise<ApiError> {
   let message = response.statusText
   try {

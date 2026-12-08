@@ -267,8 +267,9 @@ func (c *AuthController) Refresh(w http.ResponseWriter, r *http.Request) {
 	}
 	access, refresh, err := c.svc.Refresh(r.Context(), cookie.Value, r.UserAgent())
 	if err != nil {
+		// Only drop access. Clearing refresh here races with a concurrent successful
+		// refresh (PWA cold start) and can wipe the newly issued refresh cookie.
 		c.cookies.Clear(w, security.AccessCookie, "/")
-		c.cookies.Clear(w, security.RefreshCookie, "/")
 		httpx.Error(w, err)
 		return
 	}
