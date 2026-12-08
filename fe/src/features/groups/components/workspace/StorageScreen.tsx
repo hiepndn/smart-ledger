@@ -28,7 +28,7 @@ export function StorageScreen() {
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [tab, setTab] = useState<'qr' | 'other'>('other')
+  const [tab, setTab] = useState<'qr' | 'other'>('qr')
   const [copied, setCopied] = useState<string | null>(null)
   const [category, setCategory] = useState<StorageCategory | 'ALL'>('ALL')
   const [uploadCategory, setUploadCategory] = useState<StorageCategory>('RECEIPT')
