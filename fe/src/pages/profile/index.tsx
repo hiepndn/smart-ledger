@@ -14,9 +14,11 @@ import {
   debtReminderOptions,
   disableWebPush,
   enableWebPush,
+  isPushEnabledOnThisDevice,
   needsIosHomeScreen,
   syncWebPush,
   testWebPush,
+  type PushStatus,
 } from '@/features/notifications'
 import { ApiError } from '@/shared/api/client'
 import { VIET_BANKS } from '@/shared/lib/banks'
@@ -42,6 +44,8 @@ export function ProfilePage() {
   const [ok, setOk] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [bankOpen, setBankOpen] = useState(false)
+  const [pushOpen, setPushOpen] = useState(() => !isPushEnabledOnThisDevice())
+  const [pushStatus, setPushStatus] = useState<PushStatus | 'loading'>('loading')
   const [reminderOpen, setReminderOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const canChangePassword = me.hasPassword !== false
@@ -82,6 +86,18 @@ export function ProfilePage() {
       cancelled = true
     }
   }, [setMe])
+
+  useEffect(() => {
+    let cancelled = false
+    void syncWebPush().then((status) => {
+      if (cancelled) return
+      setPushStatus(status)
+      if (status !== 'on') setPushOpen(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function onSaveName(event: FormEvent) {
     event.preventDefault()
@@ -148,6 +164,31 @@ export function ProfilePage() {
     }
   }
 
+  async function onEnablePush() {
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      if (needsIosHomeScreen()) {
+        throw new Error('Thêm ChiaLẹ ra Màn hình chính rồi mở icon Home để bật thông báo')
+      }
+      const msg = await enableWebPush()
+      ifMounted(() => {
+        setPushStatus('on')
+        setOk(msg)
+      })
+    } catch (err) {
+      ifMounted(() => {
+        setError(err instanceof Error ? err.message : 'Không bật được thông báo đẩy.')
+        void syncWebPush().then(setPushStatus)
+      })
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
   async function onDisablePush() {
     ifMounted(() => {
       setError(null)
@@ -156,7 +197,10 @@ export function ProfilePage() {
     })
     try {
       const msg = await disableWebPush()
-      ifMounted(() => setOk(msg))
+      ifMounted(() => {
+        setPushStatus('prompt')
+        setOk(msg)
+      })
     } catch (err) {
       ifMounted(() =>
         setError(err instanceof Error ? err.message : 'Không tắt được thông báo đẩy.'),
@@ -322,6 +366,19 @@ export function ProfilePage() {
       ? 'Đang tắt'
       : `Mỗi ${reminderHours === 24 ? 'ngày' : reminderHours === 72 ? '3 ngày' : 'tuần'}`
 
+  const pushSummary =
+    pushStatus === 'loading'
+      ? 'Đang kiểm tra…'
+      : pushStatus === 'on'
+        ? 'Đã bật trên máy này'
+        : pushStatus === 'need-pwa'
+          ? 'Cần thêm ra Home'
+          : pushStatus === 'denied'
+            ? 'Đã bị từ chối quyền'
+            : pushStatus === 'unsupported'
+              ? 'Máy không hỗ trợ'
+              : 'Chưa bật'
+
   return (
     <div className="mx-auto w-full max-w-[720px] px-4 py-4 min-[900px]:px-6 min-[900px]:py-8">
       <header className="flex items-center justify-between gap-3">
@@ -455,6 +512,56 @@ export function ProfilePage() {
 
       <CollapsibleCard
         className="mt-4"
+        title="Thông báo đẩy"
+        summary={pushSummary}
+        open={pushOpen}
+        onToggle={() => setPushOpen((v) => !v)}
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-on-surface-variant">
+            Bật để nhận banner khi có tin nhắn, @mention hoặc nhắc nợ — kể cả lúc đã tắt app. Nếu trước đó bấm Để sau,
+            vào đây để bật lại.
+          </p>
+          {pushStatus === 'need-pwa' || needsIosHomeScreen() ? (
+            <p className="rounded-xl bg-warning-container/60 px-3 py-2 text-xs text-on-warning-container">
+              iPhone chỉ nhận thông báo khi mở từ icon Home.{' '}
+              <Link to={routes.iosInstall} className="font-semibold underline underline-offset-2">
+                Xem ảnh các bước thêm ra Home
+              </Link>
+              .
+            </p>
+          ) : null}
+          {pushStatus === 'denied' ? (
+            <p className="rounded-xl bg-warning-container/60 px-3 py-2 text-xs text-on-warning-container">
+              Quyền thông báo đang bị tắt trong Cài đặt máy. Vào Cài đặt → ChiaLẹ → bật Thông báo, rồi quay lại đây.
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {pushStatus !== 'on' ? (
+              <Button type="button" disabled={busy || pushStatus === 'unsupported' || pushStatus === 'loading'} onClick={() => void onEnablePush()}>
+                Bật thông báo
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void onTestPush()}>
+                Gửi thông báo thử
+              </Button>
+            )}
+            {pushStatus === 'on' ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void onDisablePush()}
+                className="text-xs font-medium text-on-surface-variant underline-offset-2 hover:text-primary hover:underline disabled:opacity-50"
+              >
+                Tắt trên máy này
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </CollapsibleCard>
+
+      <CollapsibleCard
+        className="mt-4"
         title="Nhắc nợ"
         summary={reminderSummary}
         open={reminderOpen}
@@ -462,17 +569,8 @@ export function ProfilePage() {
       >
         <div className="space-y-3">
           <p className="text-xs text-on-surface-variant">
-            Chọn chu kỳ nhắc các khoản bạn còn phải trả. Đổi sang bật sẽ xin quyền thông báo đẩy để nhận khi tắt app.
+            Chọn chu kỳ nhắc các khoản bạn còn phải trả. Nên bật thông báo đẩy ở mục trên để nhận khi tắt app.
           </p>
-          {needsIosHomeScreen() ? (
-            <p className="rounded-xl bg-warning-container/60 px-3 py-2 text-xs text-on-warning-container">
-              iPhone đang mở bằng Safari nên chưa nhận banner ngoài màn hình chính.{' '}
-              <Link to={routes.iosInstall} className="font-semibold underline underline-offset-2">
-                Xem ảnh các bước thêm ra Home
-              </Link>
-              .
-            </p>
-          ) : null}
           <SelectField
             label="Chu kỳ nhắc"
             value={String(reminderHours)}
@@ -483,22 +581,6 @@ export function ProfilePage() {
               label: opt.label,
             }))}
           />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void onTestPush()}
-            className="mr-4 text-xs font-semibold text-primary disabled:opacity-50"
-          >
-            Gửi thông báo thử
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void onDisablePush()}
-            className="text-xs font-medium text-on-surface-variant underline-offset-2 hover:text-primary hover:underline disabled:opacity-50"
-          >
-            Tắt thông báo đẩy trên máy này
-          </button>
         </div>
       </CollapsibleCard>
 

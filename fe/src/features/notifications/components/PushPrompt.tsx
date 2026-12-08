@@ -47,7 +47,7 @@ export function PushPrompt() {
             {error ??
               (needHome
                 ? 'iPhone chỉ nhận banner khi mở từ icon Home. Xem ảnh 4 bước.'
-                : 'Hiện banner khi có tin mới, kể cả khi đã tắt app.')}
+                : 'Hiện banner khi có tin mới. Để sau vẫn bật lại trong Tài khoản.')}
           </span>
         </p>
         {needHome ? (
