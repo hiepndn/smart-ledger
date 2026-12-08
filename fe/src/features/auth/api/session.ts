@@ -1,5 +1,9 @@
-import { ApiError, apiClient, apiFetch } from '@/shared/api/client'
-import { clearPersistedSession, readPersistedRefresh } from '@/features/auth/lib/session-persist'
+import { ApiError, apiClient, apiFetch, refreshSession } from '@/shared/api/client'
+import {
+  clearPersistedSession,
+  hasRememberedSession,
+  readPersistedRefresh,
+} from '@/features/auth/lib/session-persist'
 
 export type Me = {
   id: string
@@ -22,6 +26,23 @@ export type Me = {
 export function fetchMe() {
   return apiClient<Me>('/auth/me')
 }
+
+/** Silent re-login from stored tokens (PWA cold start / landing). */
+export async function restoreSession(): Promise<Me | null> {
+  if (!hasRememberedSession()) return null
+  try {
+    await refreshSession()
+    return await fetchMe()
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      clearPersistedSession()
+      return null
+    }
+    throw error
+  }
+}
+
+export { hasRememberedSession }
 
 export async function login(body: { identifier: string; password: string }) {
   return apiClient<Me>('/auth/login', { method: 'POST', body, skipAuthRefresh: true })

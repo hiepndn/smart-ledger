@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 
+import { hasRememberedSession } from '@/features/auth/api/session'
 import { BrandMark } from '@/shared/ui/BrandMark'
 import { Button } from '@/shared/ui/Button'
 import { routes } from '@/shared/config/routes'
@@ -31,6 +32,10 @@ const features = [
 ]
 
 export function LandingPage() {
+  if (hasRememberedSession()) {
+    return <Navigate to={routes.home} replace />
+  }
+
   return (
     <div className="min-h-dvh bg-background text-on-background">
       <header className="sticky top-0 z-20 border-b border-outline-variant/50 bg-background/95">

@@ -1,6 +1,8 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { AuthCard } from '@/features/auth'
+import { hasRememberedSession, restoreSession } from '@/features/auth/api/session'
 import { BrandMark } from '@/shared/ui/BrandMark'
 import { routes } from '@/shared/config/routes'
 
@@ -11,6 +13,39 @@ const bullets = [
 ]
 
 export function LoginPage() {
+  const navigate = useNavigate()
+  const [restoring, setRestoring] = useState(() => hasRememberedSession())
+
+  useEffect(() => {
+    if (!hasRememberedSession()) {
+      setRestoring(false)
+      return
+    }
+    let cancelled = false
+    restoreSession()
+      .then((me) => {
+        if (cancelled || !me) return
+        navigate(me.isAdmin ? routes.admin : routes.home, { replace: true })
+      })
+      .catch(() => {
+        // network — show the form so they can retry
+      })
+      .finally(() => {
+        if (!cancelled) setRestoring(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [navigate])
+
+  if (restoring) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background px-6 text-sm text-on-surface-variant">
+        Đang đăng nhập lại…
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-dvh bg-background text-on-background min-[900px]:grid min-[900px]:grid-cols-2">
       <section className="mx-auto w-full max-w-[440px] px-5 pt-6 pb-4 min-[900px]:mx-0 min-[900px]:flex min-[900px]:h-dvh min-[900px]:max-w-none min-[900px]:flex-col min-[900px]:px-12 min-[900px]:py-10">

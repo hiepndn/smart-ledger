@@ -46,6 +46,10 @@ export function persistSession(tokens: {
   if (tokens.refreshToken) persistRefresh(tokens.refreshToken)
 }
 
+export function hasRememberedSession() {
+  return Boolean(readPersistedAccess() || readPersistedRefresh())
+}
+
 export function clearPersistedSession() {
   persistAccess(null)
   persistRefresh(null)
