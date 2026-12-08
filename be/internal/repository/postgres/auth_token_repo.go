@@ -74,6 +74,22 @@ func (r *AuthTokenRepo) MarkUsed(ctx context.Context, id string, at time.Time) e
 	return nil
 }
 
+// DeleteStale removes auth tokens that expired, or were used before usedBefore.
+func (r *AuthTokenRepo) DeleteStale(ctx context.Context, expiredBefore, usedBefore time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	res := FromContext(ctx, r.db.DB).WithContext(ctx).Exec(`
+DELETE FROM auth_tokens
+WHERE id IN (
+	SELECT id FROM auth_tokens
+	WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)
+	ORDER BY expires_at
+	LIMIT ?
+)`, expiredBefore, usedBefore, limit)
+	return res.RowsAffected, res.Error
+}
+
 func (r *AuthTokenRepo) InvalidateUnused(ctx context.Context, userID string, typ domain.AuthTokenType, at time.Time) error {
 	return FromContext(ctx, r.db.DB).WithContext(ctx).
 		Model(&model.AuthToken{}).

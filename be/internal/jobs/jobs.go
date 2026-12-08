@@ -19,6 +19,7 @@ type Handler struct {
 	Messages MessageCleaner
 	Retain   time.Duration
 	Notify   *usecasenotif.Service
+	Tokens   Sweeper
 }
 
 func (h *Handler) auth(r *http.Request) bool {

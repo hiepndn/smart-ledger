@@ -37,6 +37,16 @@ Không dùng AutoMigrate. Đổi schema:
 
 Supabase S3 protocol. Client: `internal/infra/storage`. Khi `S3_*` đủ, log `storage ready`.
 
+## Cron
+
+Một lần gọi, việc nhẹ: xóa refresh token hết hạn và token email/đặt lại mật khẩu đã dùng hoặc hết hạn. Tối đa 200 dòng mỗi bảng. Không gửi thông báo, không dò push.
+
+```bash
+curl -X POST "$API/internal/cron/sweep" -H "X-Cron-Secret: $CRON_SECRET"
+```
+
+Gọi từ cron ngoài (cron-job.org, GitHub Actions) khoảng 1 lần/ngày. Render free ngủ nên không đặt scheduler trong process.
+
 ## Deploy → Render
 
 Xem [`../render.yaml`](../render.yaml) — nhớ set `S3_*` trên dashboard. Chạy migrate trước khi deploy (CI hoặc máy local với `DATABASE_DIRECT_URL` production).

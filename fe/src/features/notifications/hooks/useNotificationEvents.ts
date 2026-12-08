@@ -53,7 +53,7 @@ function titleFor(type: string, payload: NotificationDTO['payload'] | undefined)
 
 function shouldShowToast(pathname: string, link: string | null) {
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false
-  if (pathname === routes.notifications) return false
+  // Still toast on the inbox page — iOS hides OS banners while the PWA is open.
   if (link && pathname === link) return false
   return true
 }
@@ -62,6 +62,7 @@ type MessageCreatedEvent = {
   messageId: string
   groupId: string
   memberId: string
+  nickname?: string
   body: string
   mentions: string[]
   createdAt: string
@@ -166,6 +167,20 @@ export function useNotificationEvents(enabled: boolean) {
           (prev) => appendMessagePage(prev, next),
         )
         queryClient.setQueryData<number>(queryKeys.discussionBadge(data.groupId), (n) => (n ?? 0) + 1)
+        const members = queryClient.getQueryData<{ members: { id: string; isMe?: boolean }[] }>(
+          queryKeys.members(data.groupId),
+        )
+        const mine = members?.members.some((m) => m.isMe && m.id === data.memberId)
+        const link = `/groups/${data.groupId}/discussion`
+        if (!mine && shouldShowToast(pathnameRef.current, link)) {
+          pushToast({
+            id: `msg-${data.messageId}`,
+            type: 'MENTION',
+            title: data.nickname ? `${data.nickname} nhắn tin` : 'Tin nhắn mới',
+            body: data.body,
+            link,
+          })
+        }
       } catch {
         // ignore
       }
@@ -181,13 +196,29 @@ export function useNotificationEvents(enabled: boolean) {
       }
     }
 
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; title?: string; body?: string; url?: string } | null
+      if (!data || data.type !== 'chial.push') return
+      const url = asString(data.url) || routes.notifications
+      if (!shouldShowToast(pathnameRef.current, url)) return
+      pushToast({
+        id: `sw-${url}-${asString(data.body)}`,
+        type: 'MENTION',
+        title: asString(data.title) || 'Thông báo mới',
+        body: asString(data.body),
+        link: url,
+      })
+    }
+
     source.addEventListener('notification.created', onCreated)
     source.addEventListener('message.created', onMessageCreated)
     source.addEventListener('message.typing', onTyping)
+    navigator.serviceWorker?.addEventListener('message', onSwMessage)
     return () => {
       source.removeEventListener('notification.created', onCreated)
       source.removeEventListener('message.created', onMessageCreated)
       source.removeEventListener('message.typing', onTyping)
+      navigator.serviceWorker?.removeEventListener('message', onSwMessage)
       source.close()
     }
   }, [enabled, pushToast, queryClient, setTyping, clearMember])

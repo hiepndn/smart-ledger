@@ -44,6 +44,23 @@ func (r *RefreshTokenRepo) FindByID(ctx context.Context, id string) (*domain.Ref
 	return mapRefreshToken(&m), nil
 }
 
+// DeleteExpired removes refresh tokens that already expired, oldest first.
+// limit caps one cron tick so a large table cannot hold a long lock.
+func (r *RefreshTokenRepo) DeleteExpired(ctx context.Context, before time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	res := FromContext(ctx, r.db.DB).WithContext(ctx).Exec(`
+DELETE FROM refresh_tokens
+WHERE id IN (
+	SELECT id FROM refresh_tokens
+	WHERE expires_at < ?
+	ORDER BY expires_at
+	LIMIT ?
+)`, before, limit)
+	return res.RowsAffected, res.Error
+}
+
 func (r *RefreshTokenRepo) Revoke(ctx context.Context, id string, at time.Time) error {
 	res := FromContext(ctx, r.db.DB).WithContext(ctx).
 		Model(&model.RefreshToken{}).

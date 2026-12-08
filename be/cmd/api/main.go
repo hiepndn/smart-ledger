@@ -175,6 +175,10 @@ func main() {
 		Messages: jobs.MessageCleanupAdapter{Repo: msgRepo},
 		Retain:   90 * 24 * time.Hour,
 		Notify:   notifSvc,
+		Tokens: jobs.TokenSweep{
+			Refresh: postgres.NewRefreshTokenRepo(db),
+			Auth:    postgres.NewAuthTokenRepo(db),
+		},
 	}
 
 	handler := router.New(router.Deps{

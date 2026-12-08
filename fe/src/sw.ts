@@ -45,6 +45,18 @@ self.addEventListener('push', (event) => {
         if (text) body = text
       }
 
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      let visible = false
+      for (const client of windows) {
+        const windowClient = client as WindowClient
+        if (windowClient.visibilityState === 'visible') {
+          visible = true
+          windowClient.postMessage({ type: 'chial.push', title, body, url })
+        }
+      }
+      // iOS suppresses OS banners while the PWA is in front — in-app toast handles that.
+      if (visible) return
+
       await self.registration.showNotification(title, {
         body,
         data: { url },

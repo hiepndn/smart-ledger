@@ -144,6 +144,7 @@ func New(deps Deps) http.Handler {
 
 	if deps.Jobs != nil {
 		r.Route("/internal/cron", func(r chi.Router) {
+			r.Post("/sweep", deps.Jobs.Sweep)
 			r.Post("/remind-debts", deps.Jobs.RemindDebts)
 			r.Post("/cleanup-push", deps.Jobs.CleanupPushSubscriptions)
 			r.Post("/cleanup-messages", deps.Jobs.CleanupOldMessages)
