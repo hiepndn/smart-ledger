@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { AdminLayout } from '@/app/layouts/AdminLayout'
 import { AppShellLayout } from '@/app/layouts/AppShellLayout'
@@ -39,7 +39,6 @@ function RouteLoading() {
 
 export function AppRouter() {
   return (
-    <BrowserRouter>
       <Routes>
         <Route path={routes.landing} element={<LandingPage />} />
         <Route path={routes.quickSplit} element={<QuickSplitPage />} />
@@ -81,6 +80,5 @@ export function AppRouter() {
         <Route path="/app" element={<Navigate to={routes.home} replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </BrowserRouter>
   )
 }
