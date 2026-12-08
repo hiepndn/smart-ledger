@@ -1,17 +1,21 @@
 import { env } from '@/shared/config/env'
+import { readPersistedAccess } from '@/features/auth/lib/session-persist'
 
 const LAST_ID_KEY = 'chial.sse.lastEventId'
 
 export function eventStreamUrl() {
   const base = `${env.apiBaseUrl.replace(/\/$/, '')}/api/v1/events`
-  let last = ''
+  const params = new URLSearchParams()
   try {
-    last = sessionStorage.getItem(LAST_ID_KEY) ?? ''
+    const last = sessionStorage.getItem(LAST_ID_KEY) ?? ''
+    if (last) params.set('lastEventId', last)
   } catch {
     // ignore
   }
-  if (!last) return base
-  return `${base}?lastEventId=${encodeURIComponent(last)}`
+  const access = readPersistedAccess()
+  if (access) params.set('access_token', access)
+  const qs = params.toString()
+  return qs ? `${base}?${qs}` : base
 }
 
 export function rememberSseEventId(event: MessageEvent) {

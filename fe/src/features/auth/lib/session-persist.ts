@@ -1,26 +1,52 @@
-const KEY = 'chial.session.refresh'
+const ACCESS_KEY = 'chial.session.access'
+const REFRESH_KEY = 'chial.session.refresh'
 
-export function readPersistedRefresh(): string | undefined {
+function read(key: string): string | undefined {
   try {
-    const v = localStorage.getItem(KEY)
+    const v = localStorage.getItem(key)
     return v || undefined
   } catch {
     return undefined
   }
 }
 
-export function persistRefresh(token: string | undefined | null) {
+function write(key: string, token: string | undefined | null) {
   try {
     if (!token) {
-      localStorage.removeItem(KEY)
+      localStorage.removeItem(key)
       return
     }
-    localStorage.setItem(KEY, token)
+    localStorage.setItem(key, token)
   } catch {
     // private mode / quota
   }
 }
 
-export function clearPersistedRefresh() {
+export function readPersistedAccess(): string | undefined {
+  return read(ACCESS_KEY)
+}
+
+export function readPersistedRefresh(): string | undefined {
+  return read(REFRESH_KEY)
+}
+
+export function persistAccess(token: string | undefined | null) {
+  write(ACCESS_KEY, token)
+}
+
+export function persistRefresh(token: string | undefined | null) {
+  write(REFRESH_KEY, token)
+}
+
+export function persistSession(tokens: {
+  accessToken?: string | null
+  refreshToken?: string | null
+}) {
+  if (tokens.accessToken) persistAccess(tokens.accessToken)
+  if (tokens.refreshToken) persistRefresh(tokens.refreshToken)
+}
+
+export function clearPersistedSession() {
+  persistAccess(null)
   persistRefresh(null)
 }

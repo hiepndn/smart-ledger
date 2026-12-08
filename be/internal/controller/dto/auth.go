@@ -46,6 +46,7 @@ type RefreshRequest struct {
 
 type RefreshResponse struct {
 	Message      string `json:"message"`
+	AccessToken  string `json:"accessToken,omitempty"`
 	RefreshToken string `json:"refreshToken,omitempty"`
 }
 
@@ -65,6 +66,7 @@ type MeResponse struct {
 	IsAdmin                   bool    `json:"isAdmin"`
 	// Returned on login/register so the PWA can persist across iOS process kills
 	// (HttpOnly cookies are often dropped when the Home Screen app is swiped away).
+	AccessToken  string `json:"accessToken,omitempty"`
 	RefreshToken string `json:"refreshToken,omitempty"`
 }
 

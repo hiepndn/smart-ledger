@@ -1,5 +1,10 @@
 import { env } from '@/shared/config/env'
-import { clearPersistedRefresh, persistRefresh, readPersistedRefresh } from '@/features/auth/lib/session-persist'
+import {
+  clearPersistedSession,
+  persistSession,
+  readPersistedAccess,
+  readPersistedRefresh,
+} from '@/features/auth/lib/session-persist'
 
 export class ApiError extends Error {
   status: number
@@ -56,12 +61,24 @@ function headersToRecord(headers?: HeadersInit): Record<string, string> {
   return { ...headers }
 }
 
-function withCsrf(method: string | undefined, headers?: HeadersInit): Record<string, string> {
+function withAuth(method: string | undefined, headers?: HeadersInit): Record<string, string> {
   const out = headersToRecord(headers)
-  if (!isMutating(method)) return out
-  const token = readCookie(CSRF_COOKIE)
-  if (token) out[CSRF_HEADER] = token
+  if (isMutating(method)) {
+    const csrf = readCookie(CSRF_COOKIE)
+    if (csrf) out[CSRF_HEADER] = csrf
+  }
+  const access = readPersistedAccess()
+  if (access) out.Authorization = `Bearer ${access}`
   return out
+}
+
+type TokenBody = { accessToken?: string; refreshToken?: string }
+
+function persistTokensFromBody(data: TokenBody) {
+  persistSession({
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+  })
 }
 
 let refreshPromise: Promise<boolean> | null = null
@@ -74,16 +91,15 @@ async function tryRefreshSession(): Promise<boolean> {
         const response = await fetch(resolveUrl('/auth/refresh'), {
           method: 'POST',
           credentials: 'include',
-          headers: withCsrf('POST', { 'Content-Type': 'application/json' }),
+          headers: withAuth('POST', { 'Content-Type': 'application/json' }),
           body: JSON.stringify({ refreshToken: stored ?? '' }),
         })
         if (!response.ok) {
-          if (response.status === 401) clearPersistedRefresh()
+          if (response.status === 401 && stored) clearPersistedSession()
           return false
         }
         try {
-          const data = (await response.json()) as { refreshToken?: string }
-          if (data.refreshToken) persistRefresh(data.refreshToken)
+          persistTokensFromBody((await response.json()) as TokenBody)
         } catch {
           // ignore parse
         }
@@ -119,7 +135,7 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
   const build = (): RequestInit => ({
     credentials: 'include',
     ...rest,
-    headers: withCsrf(rest.method, {
+    headers: withAuth(rest.method, {
       'Content-Type': 'application/json',
       ...headersToRecord(headers),
     }),
@@ -134,7 +150,9 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
       const retry = await fetch(resolveUrl(path), build())
       if (!retry.ok) throw await parseError(retry)
       if (retry.status === 204) return undefined as T
-      return (await retry.json()) as T
+      const data = (await retry.json()) as T
+      persistTokensFromBody(data as TokenBody)
+      return data
     }
   }
 
@@ -146,7 +164,9 @@ export async function apiClient<T>(path: string, options: RequestOptions = {}): 
     return undefined as T
   }
 
-  return (await response.json()) as T
+  const data = (await response.json()) as T
+  persistTokensFromBody(data as TokenBody)
+  return data
 }
 
 /** Multipart / raw fetch with the same 401 → refresh → retry behavior. */
@@ -154,7 +174,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, skipAuthRef
   const build = (): RequestInit => ({
     credentials: 'include',
     ...init,
-    headers: withCsrf(init.method, init.headers),
+    headers: withAuth(init.method, init.headers),
   })
 
   const response = await fetch(resolveUrl(path), build())

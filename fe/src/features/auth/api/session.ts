@@ -1,5 +1,5 @@
 import { ApiError, apiClient, apiFetch } from '@/shared/api/client'
-import { clearPersistedRefresh, persistRefresh, readPersistedRefresh } from '@/features/auth/lib/session-persist'
+import { clearPersistedSession, readPersistedRefresh } from '@/features/auth/lib/session-persist'
 
 export type Me = {
   id: string
@@ -15,6 +15,7 @@ export type Me = {
   debtReminderIntervalHours: number
   qrUrl: string | null
   isAdmin?: boolean
+  accessToken?: string
   refreshToken?: string
 }
 
@@ -23,9 +24,7 @@ export function fetchMe() {
 }
 
 export async function login(body: { identifier: string; password: string }) {
-  const me = await apiClient<Me>('/auth/login', { method: 'POST', body })
-  persistRefresh(me.refreshToken)
-  return me
+  return apiClient<Me>('/auth/login', { method: 'POST', body, skipAuthRefresh: true })
 }
 
 export async function register(body: {
@@ -34,9 +33,7 @@ export async function register(body: {
   username: string
   password: string
 }) {
-  const me = await apiClient<Me>('/auth/register', { method: 'POST', body })
-  persistRefresh(me.refreshToken)
-  return me
+  return apiClient<Me>('/auth/register', { method: 'POST', body, skipAuthRefresh: true })
 }
 
 export async function logout() {
@@ -46,7 +43,7 @@ export async function logout() {
       body: { refreshToken: readPersistedRefresh() ?? '' },
     })
   } finally {
-    clearPersistedRefresh()
+    clearPersistedSession()
   }
 }
 

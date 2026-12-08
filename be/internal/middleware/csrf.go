@@ -16,6 +16,12 @@ func CSRF(cookies security.CookieSettings) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
+			// Bearer is not sent automatically by the browser (unlike cookies), so CSRF
+			// does not apply. Needed after iOS PWA kills wipe the readable csrf cookie.
+			if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+				next.ServeHTTP(w, r)
+				return
+			}
 			if csrfSafeMethod(r.Method) {
 				ensureCSRFCookie(w, r, cookies)
 				next.ServeHTTP(w, r)

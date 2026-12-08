@@ -71,6 +71,16 @@ func TestCSRFExemptsLogin(t *testing.T) {
 	}
 }
 
+func TestCSRFExemptsBearerAuthorization(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/groups", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	rec := httptest.NewRecorder()
+	csrfHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("want 204, got %d", rec.Code)
+	}
+}
+
 func TestCSRFExemptsRefresh(t *testing.T) {
 	rec := httptest.NewRecorder()
 	csrfHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/auth/refresh", nil))

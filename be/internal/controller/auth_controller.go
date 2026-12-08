@@ -240,6 +240,7 @@ func (c *AuthController) Register(w http.ResponseWriter, r *http.Request) {
 	}
 	c.setSession(w, access, refresh)
 	me := c.meDTO(r, user)
+	me.AccessToken = access
 	me.RefreshToken = refresh
 	httpx.JSON(w, http.StatusCreated, me)
 }
@@ -260,6 +261,7 @@ func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	c.setSession(w, access, refresh)
 	me := c.meDTO(r, user)
+	me.AccessToken = access
 	me.RefreshToken = refresh
 	httpx.JSON(w, http.StatusOK, me)
 }
@@ -294,7 +296,11 @@ func (c *AuthController) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.setSession(w, access, refresh)
-	httpx.JSON(w, http.StatusOK, dto.RefreshResponse{Message: "ok", RefreshToken: refresh})
+	httpx.JSON(w, http.StatusOK, dto.RefreshResponse{
+		Message:      "ok",
+		AccessToken:  access,
+		RefreshToken: refresh,
+	})
 }
 
 func (c *AuthController) Logout(w http.ResponseWriter, r *http.Request) {

@@ -97,20 +97,35 @@ func (t Tokens) parseClaims(raw string, secret []byte, wantTyp string) (*Claims,
 }
 
 func (t Tokens) UserIDFromRequest(r *http.Request) (string, error) {
-	raw := ""
-	if c, err := r.Cookie(AccessCookie); err == nil {
-		raw = c.Value
+	// Prefer Authorization: JS-held tokens survive iOS PWA process kills; cookies often do not.
+	var candidates []string
+	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+		candidates = append(candidates, strings.TrimPrefix(h, "Bearer "))
 	}
-	if raw == "" {
-		h := r.Header.Get("Authorization")
-		if strings.HasPrefix(h, "Bearer ") {
-			raw = strings.TrimPrefix(h, "Bearer ")
+	if c, err := r.Cookie(AccessCookie); err == nil && c.Value != "" {
+		candidates = append(candidates, c.Value)
+	}
+	// EventSource cannot set headers — allow query token on the SSE route only.
+	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/events") {
+		if q := strings.TrimSpace(r.URL.Query().Get("access_token")); q != "" {
+			candidates = append(candidates, q)
 		}
 	}
-	if raw == "" {
-		return "", errors.New("missing access token")
+	var lastErr error
+	for _, raw := range candidates {
+		if raw == "" {
+			continue
+		}
+		uid, err := t.ParseAccess(raw)
+		if err == nil {
+			return uid, nil
+		}
+		lastErr = err
 	}
-	return t.ParseAccess(raw)
+	if lastErr != nil {
+		return "", lastErr
+	}
+	return "", errors.New("missing access token")
 }
 
 func HashToken(raw string) string {
