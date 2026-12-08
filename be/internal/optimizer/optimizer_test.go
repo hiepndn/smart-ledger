@@ -119,6 +119,46 @@ func TestOptimizeMinTxBeatsGreedyOnDetachedGroups(t *testing.T) {
 	}
 }
 
+func TestOptimizeMaxOneCollectForwardCase(t *testing.T) {
+	// Nets from bun + badminton group (pre-round), root = Na.
+	balances := []Balance{
+		{MemberID: "Hiep", Amount: 46_140},
+		{MemberID: "Na", Amount: 307_141},
+		{MemberID: "Duy", Amount: -127_857},
+		{MemberID: "DuyAnh", Amount: 193_144},
+		{MemberID: "Hai", Amount: -132_856},
+		{MemberID: "Cong", Amount: -142_856},
+		{MemberID: "Vu", Amount: -142_856},
+	}
+	tx, err := Optimize(balances, domain.OptimizationModeMaxOnePerPerson, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rounded := RoundNets(balances, 1000)
+	assertSettled(t, rounded, tx)
+
+	outDeg := map[string]int{}
+	var maxAmt int64
+	for _, txx := range tx {
+		outDeg[txx.FromMemberID]++
+		if txx.Amount.Int64() > maxAmt {
+			maxAmt = txx.Amount.Int64()
+		}
+	}
+	for id, d := range outDeg {
+		if d > 1 {
+			t.Fatalf("%s out-degree %d %+v", id, d, tx)
+		}
+	}
+	// Collect-forward should keep amounts near real nets, not a long prefix chain (~500k+).
+	if maxAmt > 200_000 {
+		t.Fatalf("transfer too large %d (want collect-forward) %+v", maxAmt, tx)
+	}
+	if outDeg["Na"] != 0 {
+		t.Fatalf("root Na should not send %+v", tx)
+	}
+}
+
 func TestOptimizeMaxOneOutDegree(t *testing.T) {
 	balances := []Balance{
 		{MemberID: "a", Amount: -500_000},

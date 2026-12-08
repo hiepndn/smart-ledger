@@ -78,7 +78,7 @@ func roundNearest(amount, unit int64) int64 {
 //
 //	ONE_HUB:            gom về 1 đầu mối (người nhận nhiều nhất), nợ → hub → có
 //	MIN_TX:             ít lệnh nhất (DP bitmask khi n<=16, fallback greedy)
-//	MAX_ONE_PER_PERSON: mỗi người CHUYỂN tối đa 1 lệnh; 1 người ngồi nhận
+//	MAX_ONE_PER_PERSON: mỗi người CHUYỂN tối đa 1 lệnh; thu vào người được nhận rồi chỉ đẩy phần dư
 func Optimize(balances []Balance, mode domain.OptimizationMode, roundingUnit int) ([]Transfer, error) {
 	rounded := RoundNets(balances, roundingUnit)
 	nonzero := filterNonZero(rounded)
@@ -156,9 +156,98 @@ func settleThroughHub(balances []Balance, hubID string) []Transfer {
 }
 
 // maxOnePerPerson: each person sends at most one transfer (may receive many).
-// Order: debtors (large→small), other creditors (small→large), root = largest creditor.
-// Transfer i→i+1 carries -(prefix sum through i).
+// Prefer a shallow tree into the largest creditor (root):
+//  1) Debtors pay other creditors until each is funded (small creditors first).
+//  2) Leftover debtors pay root directly.
+//  3) Funded creditors forward only their surplus to root.
+// Falls back to a linear chain when debtors cannot cover every non-root creditor
+// (e.g. fewer debtors than intermediate creditors).
 func maxOnePerPerson(balances []Balance) []Transfer {
+	if len(balances) < 2 {
+		return nil
+	}
+	root := pickLargestCreditor(balances)
+	if root == "" {
+		return nil
+	}
+
+	type item struct {
+		id  string
+		net int64
+	}
+	var debtors, others []item
+	for _, b := range balances {
+		n := b.Amount.Int64()
+		if b.MemberID == root {
+			continue
+		}
+		if n < 0 {
+			debtors = append(debtors, item{b.MemberID, n})
+		} else if n > 0 {
+			others = append(others, item{b.MemberID, n})
+		}
+	}
+	sort.Slice(debtors, func(i, j int) bool {
+		return debtors[i].net < debtors[j].net // larger debt first
+	})
+	sort.Slice(others, func(i, j int) bool {
+		return others[i].net < others[j].net // smaller credit first
+	})
+
+	received := make(map[string]int64, len(balances))
+	var out []Transfer
+
+	di := 0
+	for _, c := range others {
+		for di < len(debtors) && received[c.id] < c.net {
+			d := debtors[di]
+			di++
+			amt := -d.net
+			out = append(out, Transfer{
+				FromMemberID: d.id,
+				ToMemberID:   c.id,
+				Amount:       domain.Money(amt),
+			})
+			received[c.id] += amt
+		}
+	}
+	for ; di < len(debtors); di++ {
+		d := debtors[di]
+		amt := -d.net
+		out = append(out, Transfer{
+			FromMemberID: d.id,
+			ToMemberID:   root,
+			Amount:       domain.Money(amt),
+		})
+		received[root] += amt
+	}
+
+	var hasDeficit bool
+	for _, c := range others {
+		rem := received[c.id] - c.net
+		switch {
+		case rem > 0:
+			out = append(out, Transfer{
+				FromMemberID: c.id,
+				ToMemberID:   root,
+				Amount:       domain.Money(rem),
+			})
+		case rem < 0:
+			hasDeficit = true
+		}
+	}
+	if !hasDeficit {
+		return out
+	}
+
+	// Some intermediate creditors got no (or too little) debtor inflow — linear chain
+	// always settles when each node may send at most once.
+	return maxOneChain(balances)
+}
+
+// maxOneChain settles by a single path into the largest creditor.
+// Transfer amounts are prefix sums (can look large; used as fallback).
+func maxOneChain(balances []Balance) []Transfer {
 	if len(balances) < 2 {
 		return nil
 	}
@@ -186,7 +275,6 @@ func maxOnePerPerson(balances []Balance) []Transfer {
 		}
 	}
 	sort.Slice(debtors, func(i, j int) bool {
-		// more negative first
 		return debtors[i].net < debtors[j].net
 	})
 	sort.Slice(others, func(i, j int) bool {
