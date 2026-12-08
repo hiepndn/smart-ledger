@@ -27,15 +27,35 @@
         background: #fbf9f5;
         color: #1b1c1a;
       }
-      #root:empty {
+      #boot {
+        box-sizing: border-box;
         display: grid;
         place-items: center;
         min-height: 100dvh;
-        font: 500 14px/1.4 system-ui, sans-serif;
+        padding: 24px;
+        text-align: center;
+        font: 500 14px/1.45 system-ui, sans-serif;
         color: #4a4455;
       }
-      #root:empty::before {
-        content: 'Đang tải ChiaLẹ…';
+      #boot p {
+        margin: 0;
+      }
+      #boot-slow {
+        display: none;
+        margin-top: 12px;
+        max-width: 18rem;
+        font-size: 12px;
+        color: #7b7486;
+      }
+      #boot-retry {
+        display: none;
+        margin-top: 16px;
+        border: 0;
+        border-radius: 12px;
+        background: #5300b7;
+        color: #fff;
+        font: 600 13px/1 system-ui, sans-serif;
+        padding: 12px 16px;
       }
       /* iOS 26/27 scroll pocket blurs ~105pt from the status bar into the header.
          theme-color does not stop it. A full-width opaque fixed strip taller than
@@ -62,11 +82,57 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body>
     <div id="ios-status-fill" aria-hidden="true"></div>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot">
+        <p>Đang tải ChiaLẹ…</p>
+        <p id="boot-slow">Mạng chậm hoặc bản cũ bị kẹt. Bấm tải lại để mở app.</p>
+        <button id="boot-retry" type="button">Tải lại</button>
+      </div>
+    </div>
+    <script>
+      ;(function () {
+        var slow = document.getElementById('boot-slow')
+        var retry = document.getElementById('boot-retry')
+        if (!retry) return
+        retry.addEventListener('click', function () {
+          var done = function () {
+            location.reload()
+          }
+          if (!('serviceWorker' in navigator)) {
+            done()
+            return
+          }
+          navigator.serviceWorker
+            .getRegistrations()
+            .then(function (regs) {
+              return Promise.all(
+                regs.map(function (reg) {
+                  return reg.unregister()
+                }),
+              )
+            })
+            .catch(function () {})
+            .then(done)
+        })
+        setTimeout(function () {
+          if (!document.getElementById('boot')) return
+          if (slow) slow.style.display = 'block'
+          retry.style.display = 'inline-flex'
+        }, 8000)
+      })()
+    </script>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

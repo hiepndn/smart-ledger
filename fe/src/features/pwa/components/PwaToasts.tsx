@@ -1,12 +1,29 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { useRegisterSW } from 'virtual:pwa-register/react'
 
 import { usePwaInstall } from '@/features/pwa/hooks/usePwaInstall'
 import { routes } from '@/shared/config/routes'
 
 export function PwaToasts() {
   const { canInstall, showIosTip, install, dismiss } = usePwaInstall()
-  useRegisterSW({ immediate: true })
+
+  // Register SW after first paint. Doing it immediately on a cold iPhone visit
+  // can claim the page before the main JS finishes and leave a blank shell.
+  useEffect(() => {
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void import('virtual:pwa-register')
+        .then(({ registerSW }) => {
+          if (cancelled) return
+          registerSW({ immediate: true })
+        })
+        .catch(() => {})
+    }, 2500)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [])
 
   if (!canInstall && !showIosTip) return null
 
