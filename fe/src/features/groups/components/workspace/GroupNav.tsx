@@ -114,7 +114,7 @@ export function GroupBottomNav({ groupId }: { groupId: string }) {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 min-[900px]:hidden"
       style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
     >
-      <div className="liquid-glass pointer-events-auto mx-auto grid h-[58px] w-[min(440px,calc(100%-24px))] grid-cols-4 overflow-hidden rounded-full p-1">
+      <div className="liquid-glass pointer-events-auto mx-auto grid h-[58px] w-[min(440px,calc(100%-24px))] grid-cols-4 rounded-full p-1">
         {items.map((item) => (
           <NavLink
             key={item.id}

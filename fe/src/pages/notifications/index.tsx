@@ -1,8 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
-import type { AppShellContext } from '@/app/layouts/shell-context'
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -14,7 +13,6 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
 import { Button } from '@/shared/ui/Button'
-import { UserChip } from '@/features/auth/components/UserChip'
 
 type FilterTab = 'all' | 'unread' | 'money'
 
@@ -25,7 +23,6 @@ const MONEY_TYPES = new Set([
 ])
 
 export function NotificationsPage() {
-  const { me, unreadCount } = useOutletContext<AppShellContext>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<FilterTab>('all')
@@ -77,17 +74,45 @@ export function NotificationsPage() {
     if (link?.startsWith('/')) navigate(link)
   }
 
+  function goBack() {
+    if (window.history.length > 1) {
+      navigate(-1)
+      return
+    }
+    navigate(routes.home)
+  }
+
   return (
     <div className="mx-auto w-full max-w-[720px] px-4 py-4 min-[900px]:px-6 min-[900px]:py-8">
-      <header className="flex items-center justify-between gap-3 min-[900px]:hidden">
-        <BackLink to={routes.home}>Nhóm của bạn</BackLink>
-        <UserChip me={me} unreadCount={unreadCount} />
+      <header className="flex items-center gap-3 min-[900px]:hidden">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-1.5 rounded-full bg-surface-lowest py-2 pr-3.5 pl-2.5 text-sm font-semibold text-primary ring-1 ring-outline-variant/80"
+          aria-label="Quay lại"
+        >
+          <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
+            <path
+              d="M10 3.5 5.5 8 10 12.5"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Quay lại
+        </button>
       </header>
 
-      <div className="mt-4 flex items-center justify-between gap-3 min-[900px]:mt-2">
-        <h1 className="min-w-0 font-display text-xl font-bold tracking-[-0.2px] text-on-surface min-[900px]:text-[28px] min-[900px]:leading-9">
-          Hộp thư thông báo
-        </h1>
+      <div className="mt-4 flex items-center justify-between gap-3 min-[900px]:mt-0">
+        <div className="min-w-0">
+          <div className="mb-2 hidden min-[900px]:block">
+            <BackLink to={routes.home}>Nhóm của bạn</BackLink>
+          </div>
+          <h1 className="min-w-0 font-display text-xl font-bold tracking-[-0.2px] text-on-surface min-[900px]:text-[28px] min-[900px]:leading-9">
+            Hộp thư thông báo
+          </h1>
+        </div>
         {unread > 0 ? (
           <button
             type="button"
@@ -100,7 +125,8 @@ export function NotificationsPage() {
         ) : null}
       </div>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+      {/* py needed: overflow-x-auto also clips overflow-y, which shears pill bottoms */}
+      <div className="mt-4 flex gap-2 overflow-x-auto py-1.5">
         <FilterChip active={tab === 'all'} onClick={() => setTab('all')}>
           Tất cả ({items.length})
         </FilterChip>
@@ -167,7 +193,7 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
+      className={`inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-sm font-semibold leading-none transition-colors ${
         active
           ? 'bg-surface-lowest text-primary shadow-sm ring-1 ring-outline-variant/70'
           : 'bg-surface-low text-on-surface-variant'

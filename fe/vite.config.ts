@@ -24,7 +24,7 @@ export default defineConfig({
         short_name: 'ChiaLẹ',
         description:
           'Đi chơi vui, chia tiền khỏi nghĩ — gom khoản ăn uống, tách buổi chơi, rút gọn chuyển khoản.',
-        theme_color: '#5300B7',
+        theme_color: '#FBF9F5',
         background_color: '#FBF9F5',
         display: 'standalone',
         orientation: 'portrait-primary',
