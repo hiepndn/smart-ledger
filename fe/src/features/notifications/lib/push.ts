@@ -47,7 +47,6 @@ async function showLocalBanner(body: string) {
       icon: '/pwa-192.png',
       badge: '/pwa-192.png',
       tag: 'chial-push-test',
-      renotify: true,
       data: { url: '/notifications' },
     })
   } catch {
