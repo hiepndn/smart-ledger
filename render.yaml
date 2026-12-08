@@ -29,5 +29,7 @@ services:
         sync: false
       - key: GOOGLE_REDIRECT_URL
         sync: false
+      - key: VAPID_SUBJECT
+        value: https://chiale.vercel.app
       - key: CRON_SECRET
         generateValue: true

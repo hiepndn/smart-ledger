@@ -42,7 +42,7 @@ type Config struct {
 
 	VAPIDPublicKey  string `env:"VAPID_PUBLIC_KEY"`
 	VAPIDPrivateKey string `env:"VAPID_PRIVATE_KEY"`
-	VAPIDSubject    string `env:"VAPID_SUBJECT" envDefault:"mailto:admin@smartsplit.local"`
+	VAPIDSubject    string `env:"VAPID_SUBJECT" envDefault:"https://chiale.vercel.app"`
 
 	// SMTP — when SMTP_HOST is set, transactional mail is sent for real; otherwise logged.
 	SMTPHost     string `env:"SMTP_HOST"`

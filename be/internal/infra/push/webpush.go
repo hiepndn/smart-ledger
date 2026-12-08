@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
@@ -18,6 +19,25 @@ type WebPusher struct {
 	PublicKey  string
 	PrivateKey string
 	Subject    string
+}
+
+const defaultVAPIDSubject = "https://chiale.vercel.app"
+
+// webpush-go v1.4 adds "mailto:" itself for non-HTTPS subscribers.
+// Passing an already-prefixed value creates mailto:mailto:... and Apple
+// rejects the JWT with 403 BadJwtToken. Apple also rejects .local contacts.
+func vapidSubscriber(raw string) string {
+	subject := strings.TrimSpace(raw)
+	if strings.HasPrefix(strings.ToLower(subject), "mailto:") {
+		subject = strings.TrimSpace(subject[len("mailto:"):])
+	}
+	lower := strings.ToLower(subject)
+	if subject == "" ||
+		strings.Contains(lower, "@localhost") ||
+		strings.HasSuffix(lower, ".local") {
+		return defaultVAPIDSubject
+	}
+	return subject
 }
 
 func (p *WebPusher) Send(ctx context.Context, endpoint, p256dh, auth, title, body string, data map[string]any) error {
@@ -46,13 +66,8 @@ func (p *WebPusher) Send(ctx context.Context, endpoint, p256dh, auth, title, bod
 			Auth:   auth,
 		},
 	}
-	subject := p.Subject
-	if subject == "" {
-		subject = "mailto:admin@smartsplit.local"
-	}
-
 	resp, err := webpush.SendNotificationWithContext(ctx, payload, sub, &webpush.Options{
-		Subscriber:      subject,
+		Subscriber:      vapidSubscriber(p.Subject),
 		VAPIDPublicKey:  p.PublicKey,
 		VAPIDPrivateKey: p.PrivateKey,
 		TTL:             60 * 60 * 12,
@@ -62,7 +77,7 @@ func (p *WebPusher) Send(ctx context.Context, endpoint, p256dh, auth, title, bod
 		return fmt.Errorf("push: send: %w", err)
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, resp.Body)
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 
 	switch resp.StatusCode {
 	case http.StatusOK, http.StatusCreated, http.StatusAccepted:
@@ -70,6 +85,10 @@ func (p *WebPusher) Send(ctx context.Context, endpoint, p256dh, auth, title, bod
 	case http.StatusNotFound, http.StatusGone:
 		return fmt.Errorf("%w: status %d", usecase.ErrPushSubscriptionGone, resp.StatusCode)
 	default:
+		reason := strings.TrimSpace(string(responseBody))
+		if reason != "" {
+			return fmt.Errorf("push: unexpected status %d: %s", resp.StatusCode, reason)
+		}
 		return fmt.Errorf("push: unexpected status %d", resp.StatusCode)
 	}
 }
