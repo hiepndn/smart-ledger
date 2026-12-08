@@ -4,38 +4,15 @@ import { usePwaInstall } from '@/features/pwa/hooks/usePwaInstall'
 
 export function PwaToasts() {
   const { canInstall, showIosTip, install, dismiss } = usePwaInstall()
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW()
+  useRegisterSW({ immediate: true })
 
-  if (!needRefresh && !canInstall && !showIosTip) return null
+  if (!canInstall && !showIosTip) return null
 
   return (
     <div
       className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4"
       style={{ bottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}
     >
-      {needRefresh ? (
-        <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-on-surface px-4 py-3 text-sm text-surface shadow-[0_8px_24px_rgb(27_28_26/0.18)]">
-          <p className="min-w-0 flex-1 font-medium">Có bản cập nhật mới.</p>
-          <button
-            type="button"
-            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary"
-            onClick={() => void updateServiceWorker(true)}
-          >
-            Tải lại
-          </button>
-          <button
-            type="button"
-            className="shrink-0 text-xs font-medium text-surface/70"
-            onClick={() => setNeedRefresh(false)}
-          >
-            Để sau
-          </button>
-        </div>
-      ) : null}
-
       {canInstall ? (
         <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-surface-lowest px-4 py-3 text-sm text-on-surface shadow-[0_8px_24px_rgb(27_28_26/0.14)] ring-1 ring-outline-variant/80">
           <p className="min-w-0 flex-1">
