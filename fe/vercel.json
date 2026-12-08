@@ -3,19 +3,19 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://REPLACE_WITH_RENDER_URL/api/:path*"
+      "destination": "https://smart-ledger-mo86.onrender.com/api/:path*"
     },
     {
       "source": "/auth/:path*",
-      "destination": "https://REPLACE_WITH_RENDER_URL/auth/:path*"
+      "destination": "https://smart-ledger-mo86.onrender.com/auth/:path*"
     },
     {
       "source": "/health",
-      "destination": "https://REPLACE_WITH_RENDER_URL/health"
+      "destination": "https://smart-ledger-mo86.onrender.com/health"
     },
     {
       "source": "/events",
-      "destination": "https://REPLACE_WITH_RENDER_URL/events"
+      "destination": "https://smart-ledger-mo86.onrender.com/events"
     },
     {
       "source": "/((?!api/|auth/|health|events).*)",
