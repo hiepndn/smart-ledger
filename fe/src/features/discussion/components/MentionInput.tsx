@@ -25,11 +25,13 @@ export function MentionInput({
   myMemberId,
   disabled,
   onSend,
+  onTyping,
 }: {
   members: MemberDTO[]
   myMemberId: string | null
   disabled?: boolean
   onSend: (draft: MentionDraft) => void
+  onTyping?: () => void
 }) {
   const [text, setText] = useState('')
   const [mentionIds, setMentionIds] = useState<string[]>([])
@@ -39,6 +41,26 @@ export function MentionInput({
   const wrapRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLUListElement>(null)
   const setComposerFocused = useUiStore((s) => s.setComposerFocused)
+  const typingTimer = useRef<number | null>(null)
+  const typingCooldowned = useRef(false)
+
+  function bumpTyping(value: string) {
+    if (!onTyping || !value.trim()) return
+    if (typingCooldowned.current) return
+    typingCooldowned.current = true
+    onTyping()
+    if (typingTimer.current) window.clearTimeout(typingTimer.current)
+    typingTimer.current = window.setTimeout(() => {
+      typingCooldowned.current = false
+      typingTimer.current = null
+    }, 1800)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (typingTimer.current) window.clearTimeout(typingTimer.current)
+    }
+  }, [])
 
   const candidates = useMemo(() => {
     if (query === null) return []
@@ -265,10 +287,12 @@ export function MentionInput({
           onChange={(e) => {
             const value = e.target.value
             setText(value)
+            bumpTyping(value)
             scheduleDetect(value, e.target.selectionStart)
           }}
           onInput={(e) => {
             const el = e.currentTarget
+            bumpTyping(el.value)
             scheduleDetect(el.value, el.selectionStart)
           }}
           onCompositionEnd={(e) => {

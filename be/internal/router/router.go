@@ -109,6 +109,7 @@ func New(deps Deps) http.Handler {
 			r.Post("/groups/{groupID}/leave", deps.Groups.Leave)
 			r.Get("/groups/{groupID}/messages", deps.Messages.List)
 			r.Post("/groups/{groupID}/messages", deps.Messages.Send)
+			r.Post("/groups/{groupID}/typing", deps.Messages.Typing)
 			if deps.Storage != nil {
 				r.Get("/groups/{groupID}/files", deps.Storage.List)
 				r.Post("/groups/{groupID}/files", deps.Storage.Upload)

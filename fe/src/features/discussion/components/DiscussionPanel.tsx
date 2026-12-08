@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api/client'
-import { listMessages, sendMessage, type GroupMessageDTO } from '@/features/discussion/api/messages'
+import { listMessages, sendMessage, signalTyping, type GroupMessageDTO } from '@/features/discussion/api/messages'
 import { MentionInput } from '@/features/discussion/components/MentionInput'
 import { MessageBubble } from '@/features/discussion/components/MessageBubble'
 import {
@@ -12,6 +12,11 @@ import {
   replaceTempMessage,
   type MessagePage,
 } from '@/features/discussion/lib/message-cache'
+import {
+  EMPTY_TYPING_PEERS,
+  formatTypingLabel,
+  useTypingStore,
+} from '@/features/discussion/stores/typing-store'
 import type { GroupWorkspaceContext } from '@/features/groups/components/workspace/workspace-context'
 import { useKeyboardInset } from '@/shared/hooks/useKeyboardInset'
 import { queryKeys } from '@/shared/api/query-keys'
@@ -32,6 +37,17 @@ export function DiscussionPanel() {
   const keyboardInset = useKeyboardInset()
   const composerFocused = useUiStore((s) => s.composerFocused)
   const liftComposer = composerFocused || keyboardInset > 0
+  const typingPeers = useTypingStore((s) => s.byGroup[groupId] ?? EMPTY_TYPING_PEERS)
+  const pruneTyping = useTypingStore((s) => s.prune)
+  const typingLabel = useMemo(() => {
+    const peers = myMemberId ? typingPeers.filter((p) => p.memberId !== myMemberId) : typingPeers
+    return formatTypingLabel(peers)
+  }, [typingPeers, myMemberId])
+
+  useEffect(() => {
+    const id = window.setInterval(() => pruneTyping(groupId), 1000)
+    return () => window.clearInterval(id)
+  }, [groupId, pruneTyping])
 
   const messagesQuery = useInfiniteQuery<
     MessagePage,
@@ -163,7 +179,9 @@ export function DiscussionPanel() {
       }
     >
       <header className={`shrink-0 min-[900px]:hidden ${liftComposer ? 'hidden' : ''}`}>
-        <BackLink to={routes.group(groupId)}>{group.name}</BackLink>
+        <BackLink to={routes.group(groupId)} replace>
+          {group.name}
+        </BackLink>
         <h1 className="mt-2 font-display text-xl font-bold text-on-surface">Thảo luận</h1>
         <p className="mt-1 text-xs text-on-surface-variant">Nhắc bạn bè bằng @tag</p>
       </header>
@@ -199,7 +217,7 @@ export function DiscussionPanel() {
             <p className="text-sm text-on-surface-variant">Đang tải tin nhắn…</p>
           ) : messages.length === 0 ? (
             <p className="text-sm text-on-surface-variant">
-              chưa có tin nhắn nào, mời bạn mở lòng để được đáp lại
+              Chưa có tin nhắn nào, mời bạn mở lòng để được đáp lại
             </p>
           ) : (
             <ul className="space-y-3">
@@ -224,11 +242,19 @@ export function DiscussionPanel() {
             : undefined
         }
       >
+        {typingLabel ? (
+          <p className="mb-1.5 px-0.5 text-xs text-on-surface-variant" aria-live="polite">
+            {typingLabel}
+          </p>
+        ) : null}
         <MentionInput
           members={members}
           myMemberId={myMemberId}
           disabled={mutation.isPending}
           onSend={({ text, mentionIds }) => mutation.mutate({ body: text, mentionIds })}
+          onTyping={() => {
+            void signalTyping(groupId).catch(() => {})
+          }}
         />
       </div>
     </div>

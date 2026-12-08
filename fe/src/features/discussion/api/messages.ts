@@ -25,3 +25,8 @@ export function sendMessage(groupId: string, body: string, mentionIds: string[])
     body: { body, mentionIds },
   })
 }
+
+/** Ephemeral signal — no body, 204. Failures are ignored by callers. */
+export function signalTyping(groupId: string) {
+  return apiClient<void>(`/api/v1/groups/${groupId}/typing`, { method: 'POST' })
+}

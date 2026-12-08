@@ -248,7 +248,9 @@ export function InfoScreen() {
     <div className="mx-auto w-full max-w-[1100px] px-4 py-4 min-[900px]:px-6 min-[900px]:py-6">
       <header className="flex items-start justify-between gap-3 min-[900px]:hidden">
         <div>
-          <BackLink to={routes.group(groupId)}>{group.name}</BackLink>
+          <BackLink to={routes.group(groupId)} replace>
+            {group.name}
+          </BackLink>
           <h1 className="mt-2 font-display text-xl font-bold text-on-surface">Thông tin nhóm</h1>
         </div>
         {isAdmin ? (

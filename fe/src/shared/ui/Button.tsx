@@ -32,6 +32,7 @@ type ButtonAsButton = CommonProps &
 
 type ButtonAsLink = CommonProps & {
   to: string
+  replace?: boolean
 }
 
 export function Button({
@@ -50,7 +51,7 @@ export function Button({
 
   if ('to' in rest && rest.to) {
     return (
-      <Link to={rest.to} className={classes}>
+      <Link to={rest.to} replace={rest.replace} className={classes}>
         {children}
       </Link>
     )

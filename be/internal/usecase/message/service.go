@@ -127,6 +127,45 @@ type ListResult struct {
 	Next     *time.Time
 }
 
+// Typing broadcasts an ephemeral "user is typing" signal over SSE (no DB write).
+func (s *Service) Typing(ctx context.Context, actorID, groupID string) error {
+	ok, err := s.groups.IsMember(ctx, groupID, actorID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrNotFound
+	}
+	if s.hub == nil {
+		return nil
+	}
+	me, err := s.groups.FindMemberByUser(ctx, groupID, actorID)
+	if err != nil {
+		return err
+	}
+	members, err := s.groups.ListMembers(ctx, groupID)
+	if err != nil {
+		return err
+	}
+	others := make([]string, 0, len(members))
+	for _, m := range members {
+		if m.UserID == actorID {
+			continue
+		}
+		others = append(others, m.UserID)
+	}
+	if len(others) == 0 {
+		return nil
+	}
+	eventID := "typing-" + me.ID + "-" + s.ids.New()
+	s.hub.PublishToUsers(others, eventID, "message.typing", map[string]any{
+		"groupId":  groupID,
+		"memberId": me.ID,
+		"nickname": me.Nickname,
+	})
+	return nil
+}
+
 func (s *Service) List(ctx context.Context, actorID, groupID string, before *time.Time, limit int) (*ListResult, error) {
 	ok, err := s.groups.IsMember(ctx, groupID, actorID)
 	if err != nil {

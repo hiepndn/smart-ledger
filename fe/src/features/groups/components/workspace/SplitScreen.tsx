@@ -98,6 +98,7 @@ export function SplitScreen() {
         </div>
         <Link
           to={routes.groupInfo(groupId)}
+          replace
           className="h-9 shrink-0 rounded-full bg-surface-lowest px-3 text-sm font-medium text-on-surface ring-1 ring-outline-variant"
         >
           <span className="inline-flex h-full items-center">Thông tin</span>
@@ -116,7 +117,7 @@ export function SplitScreen() {
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button to={routes.groupInfo(groupId)} variant="outline">
+          <Button to={routes.groupInfo(groupId)} replace variant="outline">
             Thông tin nhóm ({group.memberCount})
           </Button>
           <Button onClick={() => void onCreateSession()} disabled={creating}>

@@ -83,6 +83,7 @@ export function GroupSidebar({
             key={item.id}
             to={item.to(groupId)}
             end={item.end}
+            replace
             className={({ isActive }) =>
               `relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-100 ${
                 isActive
@@ -120,6 +121,7 @@ export function GroupBottomNav({ groupId }: { groupId: string }) {
             key={item.id}
             to={item.to(groupId)}
             end={item.end}
+            replace
             className={({ isActive }) =>
               `relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-medium transition-colors duration-150 ease-out ${
                 isActive

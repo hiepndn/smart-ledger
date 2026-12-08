@@ -3,6 +3,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
 
 import type { GroupMessageDTO } from '@/features/discussion/api/messages'
 import { appendMessagePage, type MessagePage } from '@/features/discussion/lib/message-cache'
+import { useTypingStore } from '@/features/discussion/stores/typing-store'
 import { eventStreamUrl, rememberSseEventId } from '@/shared/lib/sse'
 import { queryKeys } from '@/shared/api/query-keys'
 
@@ -15,8 +16,16 @@ type MessageCreatedEvent = {
   createdAt: string
 }
 
+type MessageTypingEvent = {
+  groupId: string
+  memberId: string
+  nickname: string
+}
+
 export function useGroupEvents(enabled: boolean) {
   const queryClient = useQueryClient()
+  const setTyping = useTypingStore((s) => s.setTyping)
+  const clearMember = useTypingStore((s) => s.clearMember)
 
   useEffect(() => {
     if (!enabled) return
@@ -28,6 +37,7 @@ export function useGroupEvents(enabled: boolean) {
       try {
         const data = JSON.parse(event.data) as MessageCreatedEvent
         if (!data.groupId || !data.messageId) return
+        clearMember(data.groupId, data.memberId)
         const next: GroupMessageDTO = {
           id: data.messageId,
           groupId: data.groupId,
@@ -46,10 +56,23 @@ export function useGroupEvents(enabled: boolean) {
       }
     }
 
+    const onTyping = (event: MessageEvent) => {
+      rememberSseEventId(event)
+      try {
+        const data = JSON.parse(event.data) as MessageTypingEvent
+        if (!data.groupId || !data.memberId) return
+        setTyping(data.groupId, data.memberId, data.nickname || 'Thành viên')
+      } catch {
+        // ignore
+      }
+    }
+
     source.addEventListener('message.created', onMessageCreated)
+    source.addEventListener('message.typing', onTyping)
     return () => {
       source.removeEventListener('message.created', onMessageCreated)
+      source.removeEventListener('message.typing', onTyping)
       source.close()
     }
-  }, [enabled, queryClient])
+  }, [enabled, queryClient, setTyping, clearMember])
 }

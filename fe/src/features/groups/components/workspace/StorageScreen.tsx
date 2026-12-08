@@ -138,7 +138,9 @@ export function StorageScreen() {
 
       <header className="flex items-start justify-between gap-3 min-[900px]:hidden">
         <div>
-          <BackLink to={routes.group(groupId)}>{group.name}</BackLink>
+          <BackLink to={routes.group(groupId)} replace>
+            {group.name}
+          </BackLink>
           <h1 className="mt-2 font-display text-xl font-bold text-on-surface">Kho lưu trữ</h1>
           <p className="text-xs text-on-surface-variant">Nhóm: {group.name}</p>
         </div>

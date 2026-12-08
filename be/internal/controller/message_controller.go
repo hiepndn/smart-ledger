@@ -16,14 +16,16 @@ import (
 )
 
 type MessageController struct {
-	svc     *message.Service
-	limiter *messageLimiter
+	svc           *message.Service
+	limiter       *messageLimiter
+	typingLimiter *messageLimiter
 }
 
 func NewMessageController(svc *message.Service) *MessageController {
 	return &MessageController{
-		svc:     svc,
-		limiter: newMessageLimiter(20, time.Minute),
+		svc:           svc,
+		limiter:       newMessageLimiter(20, time.Minute),
+		typingLimiter: newMessageLimiter(40, time.Minute),
 	}
 }
 
@@ -87,6 +89,23 @@ func (c *MessageController) Send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, dto.GroupMessageFrom(*msg))
+}
+
+func (c *MessageController) Typing(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := middleware.UserID(r.Context())
+	if !ok {
+		httpx.Error(w, domain.ErrUnauthenticated)
+		return
+	}
+	if !c.typingLimiter.allow(actorID) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err := c.svc.Typing(r.Context(), actorID, chi.URLParam(r, "groupID")); err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type messageLimiter struct {

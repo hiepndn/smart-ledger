@@ -1,28 +1,21 @@
-import { useEffect, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
 import { usePwaInstall } from '@/features/pwa/hooks/usePwaInstall'
 
 export function PwaToasts() {
   const { canInstall, showIosTip, install, dismiss } = usePwaInstall()
-  const [offlineReady, setOfflineReady] = useState(false)
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
-  } = useRegisterSW({
-    onOfflineReady() {
-      setOfflineReady(true)
-    },
-  })
+  } = useRegisterSW()
 
-  useEffect(() => {
-    if (!offlineReady) return
-    const t = window.setTimeout(() => setOfflineReady(false), 4000)
-    return () => window.clearTimeout(t)
-  }, [offlineReady])
+  if (!needRefresh && !canInstall && !showIosTip) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 min-[900px]:bottom-6">
+    <div
+      className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4"
+      style={{ bottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}
+    >
       {needRefresh ? (
         <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-on-surface px-4 py-3 text-sm text-surface shadow-[0_8px_24px_rgb(27_28_26/0.18)]">
           <p className="min-w-0 flex-1 font-medium">Có bản cập nhật mới.</p>
@@ -47,7 +40,7 @@ export function PwaToasts() {
         <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-surface-lowest px-4 py-3 text-sm text-on-surface shadow-[0_8px_24px_rgb(27_28_26/0.14)] ring-1 ring-outline-variant/80">
           <p className="min-w-0 flex-1">
             <span className="font-display font-semibold">Cài ChiaLẹ</span>
-            <span className="mt-0.5 block text-xs text-on-surface-variant">Mở nhanh như app, dùng offline khung cơ bản.</span>
+            <span className="mt-0.5 block text-xs text-on-surface-variant">Mở nhanh như app trên màn hình chính.</span>
           </p>
           <button
             type="button"
@@ -75,12 +68,6 @@ export function PwaToasts() {
               Đóng
             </button>
           </div>
-        </div>
-      ) : null}
-
-      {offlineReady ? (
-        <div className="pointer-events-auto rounded-full bg-success-container px-3 py-1.5 text-xs font-medium text-on-success-container">
-          Đã sẵn sàng dùng khi mất mạng (khung app)
         </div>
       ) : null}
     </div>
