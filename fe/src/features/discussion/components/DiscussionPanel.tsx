@@ -124,7 +124,7 @@ export function DiscussionPanel() {
   useEffect(() => {
     if (!stickToBottom.current) return
     scrollToLatest('smooth')
-  }, [messages.length])
+  }, [messages.length, typingLabel])
 
   // Keyboard open / panel resize — keep latest in view.
   useLayoutEffect(() => {
@@ -226,6 +226,11 @@ export function DiscussionPanel() {
               ))}
             </ul>
           )}
+          {typingLabel ? (
+            <p className="mt-3 text-xs text-on-surface-variant" aria-live="polite">
+              {typingLabel}
+            </p>
+          ) : null}
           <div ref={bottomRef} />
         </div>
       </div>
@@ -242,11 +247,6 @@ export function DiscussionPanel() {
             : undefined
         }
       >
-        {typingLabel ? (
-          <p className="mb-1.5 px-0.5 text-xs text-on-surface-variant" aria-live="polite">
-            {typingLabel}
-          </p>
-        ) : null}
         <MentionInput
           members={members}
           myMemberId={myMemberId}
