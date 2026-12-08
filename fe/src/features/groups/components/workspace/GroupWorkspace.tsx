@@ -10,12 +10,15 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { BackLink } from '@/shared/ui/BackLink'
 import { routes } from '@/shared/config/routes'
 
+import { useUiStore } from '@/shared/stores/ui-store'
+
 import { GroupBottomNav, GroupSidebar } from './GroupNav'
 import type { GroupWorkspaceContext } from './workspace-context'
 
 export function GroupWorkspace() {
   const shell = useOutletContext<AppShellContext>()
   const { groupId = '' } = useParams()
+  const composerFocused = useUiStore((s) => s.composerFocused)
   useGroupEvents(Boolean(groupId))
 
   const groupQuery = useQuery({
@@ -67,7 +70,7 @@ export function GroupWorkspace() {
         me={shell.me}
         unreadCount={shell.unreadCount}
       />
-      <div className="min-w-0 flex-1 pb-24 min-[900px]:pb-0">
+      <div className={`min-w-0 flex-1 min-[900px]:pb-0 ${composerFocused ? 'pb-0' : 'pb-24'}`}>
         <Outlet context={ctx} />
       </div>
       <GroupBottomNav groupId={groupId} />

@@ -18,6 +18,7 @@ export function AppShellLayout() {
   const inGroupWorkspace = /^\/groups\/(?!new(?:\/|$))/.test(pathname)
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
+  const [sessionError, setSessionError] = useState(false)
 
   const unreadQuery = useQuery({
     queryKey: [...queryKeys.notifications, 'unread'],
@@ -28,23 +29,65 @@ export function AppShellLayout() {
 
   useEffect(() => {
     let cancelled = false
-    fetchMe()
-      .then((user) => {
-        if (!cancelled) setMe(user)
-      })
-      .catch((error) => {
+
+    async function loadSession() {
+      setSessionError(false)
+      try {
+        const user = await fetchMe()
+        if (!cancelled) {
+          setMe(user)
+          setLoading(false)
+        }
+      } catch (error) {
         if (cancelled) return
         if (error instanceof ApiError && error.status === 401) {
           navigate(routes.login, { replace: true })
           return
         }
+        // Network / transient — keep trying; do not treat as logout.
         setMe(null)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+        setSessionError(true)
+        setLoading(false)
+      }
+    }
+
+    void loadSession()
     return () => {
       cancelled = true
+    }
+  }, [navigate])
+
+  // Resume after backgrounding / bfcache: re-validate; refresh kicks in on 401.
+  useEffect(() => {
+    let busy = false
+    async function resume() {
+      if (busy || document.visibilityState !== 'visible') return
+      busy = true
+      try {
+        const user = await fetchMe()
+        setMe(user)
+        setSessionError(false)
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          navigate(routes.login, { replace: true })
+        }
+      } finally {
+        busy = false
+      }
+    }
+
+    function onVisibility() {
+      if (document.visibilityState === 'visible') void resume()
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) void resume()
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pageshow', onPageShow)
     }
   }, [navigate])
 
@@ -69,8 +112,32 @@ export function AppShellLayout() {
 
   if (!me) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background px-6 text-sm text-on-surface-variant">
-        Không tải được phiên đăng nhập.
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-6 text-sm text-on-surface-variant">
+        <p>{sessionError ? 'Không kết nối được máy chủ.' : 'Không tải được phiên đăng nhập.'}</p>
+        {sessionError ? (
+          <button
+            type="button"
+            className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary"
+            onClick={() => {
+              setLoading(true)
+              void fetchMe()
+                .then((user) => {
+                  setMe(user)
+                  setSessionError(false)
+                })
+                .catch((error) => {
+                  if (error instanceof ApiError && error.status === 401) {
+                    navigate(routes.login, { replace: true })
+                    return
+                  }
+                  setSessionError(true)
+                })
+                .finally(() => setLoading(false))
+            }}
+          >
+            Thử lại
+          </button>
+        ) : null}
       </div>
     )
   }

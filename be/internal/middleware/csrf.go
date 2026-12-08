@@ -57,7 +57,10 @@ func csrfExempt(r *http.Request) bool {
 		return false
 	}
 	switch path {
-	case "/auth/login", "/auth/register", "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email":
+	case "/auth/login", "/auth/register", "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email",
+		// Refresh cookie is the credential; requiring CSRF breaks resume on mobile when
+		// the readable csrf cookie is missing/partitioned after backgrounding.
+		"/auth/refresh":
 		return true
 	default:
 		return false

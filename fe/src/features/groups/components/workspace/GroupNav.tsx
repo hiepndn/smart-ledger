@@ -7,6 +7,7 @@ import type { Me } from '@/features/auth/api/session'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
 import { queryKeys } from '@/shared/api/query-keys'
+import { useUiStore } from '@/shared/stores/ui-store'
 
 const items = [
   {
@@ -105,6 +106,9 @@ export function GroupSidebar({
 }
 
 export function GroupBottomNav({ groupId }: { groupId: string }) {
+  const composerFocused = useUiStore((s) => s.composerFocused)
+  if (composerFocused) return null
+
   return (
     <nav
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 min-[900px]:hidden"

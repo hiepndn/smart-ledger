@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 import type { MemberDTO } from '@/features/members/api/members'
 import { initials } from '@/shared/lib/initials'
+import { useUiStore } from '@/shared/stores/ui-store'
 
 export type MentionDraft = {
   text: string
@@ -10,6 +11,15 @@ export type MentionDraft = {
 }
 
 const MENTION_AT = /(^|[\s\u00A0])@([^\s@]*)$/
+
+function caretForMentionDetect(el: HTMLTextAreaElement | null, value: string, reported: number | null) {
+  // Mobile soft keyboards often report selectionStart=0 during input/change.
+  if (reported != null && reported > 0) return reported
+  const live = el?.selectionStart
+  if (live != null && live > 0) return live
+  if (value.length > 0 && /(?:^|[\s\u00A0])@[^\s@]*$/.test(value)) return value.length
+  return reported ?? live ?? value.length
+}
 
 export function MentionInput({
   members,
@@ -30,6 +40,7 @@ export function MentionInput({
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLUListElement>(null)
+  const setComposerFocused = useUiStore((s) => s.setComposerFocused)
 
   const candidates = useMemo(() => {
     if (query === null) return []
@@ -44,6 +55,10 @@ export function MentionInput({
   useEffect(() => {
     setActive(0)
   }, [query, candidates.length])
+
+  useEffect(() => {
+    return () => setComposerFocused(false)
+  }, [setComposerFocused])
 
   useLayoutEffect(() => {
     if (!open) {
@@ -62,16 +77,21 @@ export function MentionInput({
       const width = Math.min(rect.width, window.innerWidth - 16)
       let left = rect.left
       if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8)
+      // Prefer above the composer; if clipped, sit just above wrap (above keyboard).
       let top = rect.top - 8 - menuH
-      if (top < 8) top = 8
+      if (top < 8) top = Math.max(8, rect.top - menuH - 8)
       setMenuPos({ top, left, width })
     }
     place()
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
+    window.visualViewport?.addEventListener('resize', place)
+    window.visualViewport?.addEventListener('scroll', place)
     return () => {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
+      window.visualViewport?.removeEventListener('resize', place)
+      window.visualViewport?.removeEventListener('scroll', place)
     }
   }, [open, candidates.length, text])
 
@@ -101,9 +121,33 @@ export function MentionInput({
     setQuery(match[2] ?? '')
   }
 
+  function scheduleDetect(value: string, reportedCaret: number | null) {
+    detectMention(value, caretForMentionDetect(inputRef.current, value, reportedCaret))
+    requestAnimationFrame(() => {
+      const el = inputRef.current
+      if (!el) return
+      detectMention(el.value, caretForMentionDetect(el, el.value, el.selectionStart))
+    })
+  }
+
+  function insertAtTrigger() {
+    const el = inputRef.current
+    if (!el || disabled) return
+    const start = el.selectionStart ?? text.length
+    const end = el.selectionEnd ?? start
+    const next = `${text.slice(0, start)}@${text.slice(end)}`
+    setText(next)
+    const caret = start + 1
+    requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(caret, caret)
+      detectMention(next, caret)
+    })
+  }
+
   function insertMention(member: MemberDTO) {
     const el = inputRef.current
-    const caret = el?.selectionStart ?? text.length
+    const caret = caretForMentionDetect(el, text, el?.selectionStart ?? null)
     const before = text.slice(0, caret)
     const after = text.slice(caret)
     const replaced = before.replace(/@([^\s@]*)$/, `@${member.nickname} `)
@@ -199,6 +243,10 @@ export function MentionInput({
                           event.preventDefault()
                           insertMention(m)
                         }}
+                        onTouchEnd={(event) => {
+                          event.preventDefault()
+                          insertMention(m)
+                        }}
                         onMouseEnter={() => setActive(index)}
                       >
                         <span
@@ -230,6 +278,16 @@ export function MentionInput({
         : null}
 
       <div className="flex items-end gap-2">
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label="Nhắc thành viên"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={insertAtTrigger}
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-low text-base font-semibold text-primary ring-1 ring-outline-variant/70 disabled:opacity-50 min-[900px]:hidden"
+        >
+          @
+        </button>
         <textarea
           ref={inputRef}
           value={text}
@@ -238,18 +296,39 @@ export function MentionInput({
           placeholder="Nhắn tin… gõ @ để nhắc thành viên"
           aria-autocomplete="list"
           aria-expanded={open}
-          className="max-h-28 min-h-11 flex-1 resize-none rounded-xl bg-surface-low px-3 py-2.5 text-sm outline-none ring-1 ring-outline-variant/70 focus:ring-2 focus:ring-primary"
+          // text-base (16px) avoids iOS focus zoom; desktop can stay slightly tighter
+          className="max-h-28 min-h-11 flex-1 resize-none rounded-xl bg-surface-low px-3 py-2.5 text-base outline-none ring-1 ring-outline-variant/70 focus:ring-2 focus:ring-primary min-[900px]:text-sm"
+          onFocus={() => setComposerFocused(true)}
+          onBlur={() => {
+            // Delay so mention tap / @ button can run first
+            window.setTimeout(() => {
+              if (document.activeElement === inputRef.current) return
+              if (menuRef.current?.contains(document.activeElement)) return
+              setComposerFocused(false)
+            }, 120)
+          }}
           onChange={(e) => {
             const value = e.target.value
             setText(value)
-            detectMention(value, e.target.selectionStart ?? value.length)
+            scheduleDetect(value, e.target.selectionStart)
+          }}
+          onInput={(e) => {
+            const el = e.currentTarget
+            scheduleDetect(el.value, el.selectionStart)
+          }}
+          onCompositionEnd={(e) => {
+            const el = e.currentTarget
+            scheduleDetect(el.value, el.selectionStart)
           }}
           onKeyUp={(e) => {
             if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown') return
-            detectMention(e.currentTarget.value, e.currentTarget.selectionStart ?? e.currentTarget.value.length)
+            scheduleDetect(e.currentTarget.value, e.currentTarget.selectionStart)
           }}
           onClick={(e) => {
-            detectMention(e.currentTarget.value, e.currentTarget.selectionStart ?? e.currentTarget.value.length)
+            scheduleDetect(e.currentTarget.value, e.currentTarget.selectionStart)
+          }}
+          onSelect={(e) => {
+            scheduleDetect(e.currentTarget.value, e.currentTarget.selectionStart)
           }}
           onKeyDown={onKeyDown}
         />

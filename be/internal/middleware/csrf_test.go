@@ -71,6 +71,14 @@ func TestCSRFExemptsLogin(t *testing.T) {
 	}
 }
 
+func TestCSRFExemptsRefresh(t *testing.T) {
+	rec := httptest.NewRecorder()
+	csrfHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/auth/refresh", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("want 204, got %d", rec.Code)
+	}
+}
+
 func TestCSRFExemptsCron(t *testing.T) {
 	rec := httptest.NewRecorder()
 	csrfHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/internal/cron/cleanup-push", nil))

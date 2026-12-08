@@ -13,7 +13,9 @@ import {
   type MessagePage,
 } from '@/features/discussion/lib/message-cache'
 import type { GroupWorkspaceContext } from '@/features/groups/components/workspace/workspace-context'
+import { useKeyboardInset } from '@/shared/hooks/useKeyboardInset'
 import { queryKeys } from '@/shared/api/query-keys'
+import { useUiStore } from '@/shared/stores/ui-store'
 import { BackLink } from '@/shared/ui/BackLink'
 import { routes } from '@/shared/config/routes'
 
@@ -27,6 +29,9 @@ export function DiscussionPanel() {
   const prevScrollHeight = useRef(0)
   const [error, setError] = useState<string | null>(null)
   const myMemberId = members.find((m) => m.isMe)?.id ?? null
+  const keyboardInset = useKeyboardInset()
+  const composerFocused = useUiStore((s) => s.composerFocused)
+  const liftComposer = composerFocused || keyboardInset > 0
 
   const messagesQuery = useInfiniteQuery<
     MessagePage,
@@ -121,8 +126,20 @@ export function DiscussionPanel() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-5.5rem)] w-full max-w-[720px] flex-col px-4 py-4 min-[900px]:h-dvh min-[900px]:px-6 min-[900px]:py-6">
-      <header className="shrink-0 min-[900px]:hidden">
+    <div
+      className={`mx-auto flex w-full max-w-[720px] flex-col px-4 py-4 min-[900px]:h-dvh min-[900px]:px-6 min-[900px]:py-6 ${
+        liftComposer ? '' : 'h-[calc(100dvh-5.5rem)]'
+      }`}
+      style={
+        liftComposer
+          ? {
+              height: `calc(100dvh - ${keyboardInset}px)`,
+              paddingBottom: 8,
+            }
+          : undefined
+      }
+    >
+      <header className={`shrink-0 min-[900px]:hidden ${liftComposer ? 'hidden' : ''}`}>
         <BackLink to={routes.group(groupId)}>{group.name}</BackLink>
         <h1 className="mt-2 font-display text-xl font-bold text-on-surface">Thảo luận</h1>
         <p className="mt-1 text-xs text-on-surface-variant">Nhắc bạn bè chưa CK bằng @tag</p>
@@ -176,7 +193,14 @@ export function DiscussionPanel() {
         <p className="mt-2 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">{error}</p>
       ) : null}
 
-      <div className="mt-3 shrink-0">
+      <div
+        className="mt-3 shrink-0 bg-background pt-1"
+        style={
+          liftComposer && keyboardInset > 0
+            ? { paddingBottom: 'max(0px, env(safe-area-inset-bottom))' }
+            : undefined
+        }
+      >
         <MentionInput
           members={members}
           myMemberId={myMemberId}
