@@ -218,6 +218,17 @@ func (r *NotificationRepo) DeletePush(ctx context.Context, id string) error {
 	return nil
 }
 
+func (r *NotificationRepo) DeleteOtherPush(ctx context.Context, userID, keepEndpoint, userAgent string) error {
+	q := FromContext(ctx, r.db.DB).WithContext(ctx).
+		Where("user_id = ? AND endpoint <> ?", userID, keepEndpoint)
+	if userAgent != "" {
+		q = q.Where("user_agent = ?", userAgent)
+	} else {
+		q = q.Where("user_agent IS NULL OR user_agent = ''")
+	}
+	return q.Delete(&model.PushSubscription{}).Error
+}
+
 func (r *NotificationRepo) DeletePushByEndpoint(ctx context.Context, userID, endpoint string) error {
 	res := FromContext(ctx, r.db.DB).WithContext(ctx).
 		Where("user_id = ? AND endpoint = ?", userID, endpoint).

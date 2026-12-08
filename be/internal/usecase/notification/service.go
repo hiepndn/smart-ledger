@@ -25,6 +25,7 @@ type Store interface {
 	UpsertPush(ctx context.Context, sub *domain.PushSubscription) error
 	DeletePush(ctx context.Context, id string) error
 	DeletePushByEndpoint(ctx context.Context, userID, endpoint string) error
+	DeleteOtherPush(ctx context.Context, userID, keepEndpoint, userAgent string) error
 	ListPendingDebtsForUser(ctx context.Context, userID string) ([]domain.PendingDebt, error)
 	ListUsersDueForDebtReminder(ctx context.Context, now time.Time) ([]domain.User, error)
 	TouchDebtReminder(ctx context.Context, userID string, at time.Time) error
@@ -151,7 +152,7 @@ func (s *Service) SubscribePush(ctx context.Context, userID string, in PushSubsc
 		}
 		ua = &v
 	}
-	return s.store.UpsertPush(ctx, &domain.PushSubscription{
+	if err := s.store.UpsertPush(ctx, &domain.PushSubscription{
 		ID:         s.ids.New(),
 		UserID:     userID,
 		Endpoint:   endpoint,
@@ -160,7 +161,16 @@ func (s *Service) SubscribePush(ctx context.Context, userID string, in PushSubsc
 		UserAgent:  ua,
 		CreatedAt:  now,
 		LastUsedAt: &now,
-	})
+	}); err != nil {
+		return err
+	}
+	// Same browser often rotates the push endpoint. Drop the old one so one
+	// message is not delivered twice a few seconds apart.
+	agent := ""
+	if ua != nil {
+		agent = *ua
+	}
+	return s.store.DeleteOtherPush(ctx, userID, endpoint, agent)
 }
 
 const stalePushAge = 90 * 24 * time.Hour

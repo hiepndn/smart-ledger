@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import type { GroupMessageDTO } from '@/features/discussion/api/messages'
 import { appendMessagePage, type MessagePage } from '@/features/discussion/lib/message-cache'
@@ -79,6 +79,7 @@ export function useNotificationEvents(enabled: boolean) {
   const { pathname } = useLocation()
   const pathnameRef = useRef(pathname)
   pathnameRef.current = pathname
+  const navigate = useNavigate()
   const pushToast = useToastStore((s) => s.push)
   const setTyping = useTypingStore((s) => s.setTyping)
   const clearMember = useTypingStore((s) => s.clearMember)
@@ -172,7 +173,9 @@ export function useNotificationEvents(enabled: boolean) {
         )
         const mine = members?.members.some((m) => m.isMe && m.id === data.memberId)
         const link = `/groups/${data.groupId}/discussion`
-        if (!mine && shouldShowToast(pathnameRef.current, link)) {
+        // A mention already notifies via notification.created. Toasting here too
+        // is the second alert that appeared after the message showed up.
+        if (!mine && data.mentions.length === 0 && shouldShowToast(pathnameRef.current, link)) {
           pushToast({
             id: `msg-${data.messageId}`,
             type: 'MENTION',
@@ -197,17 +200,14 @@ export function useNotificationEvents(enabled: boolean) {
     }
 
     const onSwMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; title?: string; body?: string; url?: string } | null
-      if (!data || data.type !== 'chial.push') return
+      const data = event.data as { type?: string; url?: string; groupId?: string } | null
+      if (!data || data.type !== 'chial.open') return
       const url = asString(data.url) || routes.notifications
-      if (!shouldShowToast(pathnameRef.current, url)) return
-      pushToast({
-        id: `sw-${url}-${asString(data.body)}`,
-        type: 'MENTION',
-        title: asString(data.title) || 'Thông báo mới',
-        body: asString(data.body),
-        link: url,
-      })
+      const groupId = asString(data.groupId) || groupIdFromLink(url)
+      if (groupId) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.messages(groupId) })
+      }
+      if (window.location.pathname !== url) navigate(url)
     }
 
     source.addEventListener('notification.created', onCreated)
@@ -221,5 +221,10 @@ export function useNotificationEvents(enabled: boolean) {
       navigator.serviceWorker?.removeEventListener('message', onSwMessage)
       source.close()
     }
-  }, [enabled, pushToast, queryClient, setTyping, clearMember])
+  }, [enabled, navigate, pushToast, queryClient, setTyping, clearMember])
+}
+
+function groupIdFromLink(link: string) {
+  const match = link.match(/^\/groups\/([^/]+)\/discussion\/?$/)
+  return match?.[1] ?? ''
 }

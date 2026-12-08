@@ -16,23 +16,33 @@ registerRoute(
   }),
 )
 
+type PushData = {
+  title?: string
+  body?: string
+  link?: string
+  type?: string
+  silent?: boolean
+  messageId?: string
+  groupId?: string
+  data?: {
+    type?: string
+    silent?: boolean
+    link?: string
+    messageId?: string
+    groupId?: string
+  }
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
       let title = 'ChiaLẹ'
       let body = 'Bạn có thông báo mới'
       let url = '/notifications'
+      let messageId = ''
+      let groupId = ''
       try {
-        const data = event.data
-          ? (event.data.json() as {
-              title?: string
-              body?: string
-              link?: string
-              type?: string
-              silent?: boolean
-              data?: { type?: string; silent?: boolean; link?: string }
-            })
-          : null
+        const data = event.data ? (event.data.json() as PushData) : null
         if (data?.silent || data?.type === 'probe' || data?.data?.silent || data?.data?.type === 'probe') {
           return
         }
@@ -40,29 +50,22 @@ self.addEventListener('push', (event) => {
         if (data?.body) body = data.body
         if (data?.link) url = data.link
         else if (data?.data?.link) url = data.data.link
+        messageId = data?.messageId || data?.data?.messageId || ''
+        groupId = data?.groupId || data?.data?.groupId || ''
       } catch {
         const text = event.data?.text()
         if (text) body = text
       }
 
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      let visible = false
-      for (const client of windows) {
-        const windowClient = client as WindowClient
-        if (windowClient.visibilityState === 'visible') {
-          visible = true
-          windowClient.postMessage({ type: 'chial.push', title, body, url })
-        }
-      }
-      // iOS suppresses OS banners while the PWA is in front — in-app toast handles that.
-      if (visible) return
-
+      // iOS drops the push — and redelivers it later — if this handler returns
+      // without showNotification. A background PWA often still looks "visible".
       await self.registration.showNotification(title, {
         body,
-        data: { url },
+        data: { url, messageId, groupId },
         icon: '/pwa-192.png',
         badge: '/pwa-192.png',
-        tag: url,
+        tag: messageId ? `msg-${messageId}` : url,
+        renotify: false,
       })
     })(),
   )
@@ -70,16 +73,19 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data as { url?: string } | undefined)?.url ?? '/notifications'
+  const data = (event.notification.data as { url?: string; groupId?: string; messageId?: string } | undefined) ?? {}
+  const url = data.url || '/notifications'
+  const target = new URL(url, self.location.origin).href
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    (async () => {
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       for (const client of clientList) {
-        if ('focus' in client) {
-          void client.navigate(url)
-          return client.focus()
-        }
+        if (!('focus' in client)) continue
+        client.postMessage({ type: 'chial.open', url, groupId: data.groupId ?? '', messageId: data.messageId ?? '' })
+        await client.focus()
+        return
       }
-      return self.clients.openWindow(url)
-    }),
+      await self.clients.openWindow(target)
+    })(),
   )
 })

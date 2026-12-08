@@ -27,7 +27,13 @@ export function NotificationToasts() {
 
   function openToast(toast: AppToast) {
     dismiss(toast.id)
-    navigate(toast.link?.startsWith('/') ? toast.link : routes.notifications)
+    const link = toast.link?.startsWith('/') ? toast.link : routes.notifications
+    const groupMatch = link.match(/^\/groups\/([^/]+)\/discussion\/?$/)
+    if (groupMatch?.[1]) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.messages(groupMatch[1]) })
+    }
+    navigate(link)
+    if (toast.id.startsWith('msg-')) return
     void markNotificationRead(toast.id)
       .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }))
       .catch(() => {})
