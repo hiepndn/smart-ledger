@@ -4,7 +4,8 @@ export {
   markNotificationRead,
   markAllNotificationsRead,
 } from './api/notifications'
-export { enableWebPush, disableWebPush } from './lib/push'
+export { enableWebPush, disableWebPush, syncWebPush } from './lib/push'
 export { debtReminderOptions, type NotificationDTO } from './model/types'
 export { NotificationToasts } from './components/NotificationToasts'
+export { PushPrompt } from './components/PushPrompt'
 export { useNotificationEvents } from './hooks/useNotificationEvents'

@@ -7,7 +7,13 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function renderBody(body: string, mentions: string[], members: MemberDTO[], myMemberId: string | null) {
+function renderBody(
+  body: string,
+  mentions: string[],
+  members: MemberDTO[],
+  myMemberId: string | null,
+  mine: boolean,
+) {
   const nickById = new Map(members.map((m) => [m.id, m.nickname]))
   const tokens = mentions
     .map((id) => ({ id, nick: nickById.get(id) }))
@@ -34,7 +40,14 @@ function renderBody(body: string, mentions: string[], members: MemberDTO[], myMe
       return
     }
     out.push(
-      <span key={`${hit.id}-${index}`} className="font-semibold text-primary">
+      <span
+        key={`${hit.id}-${index}`}
+        className={
+          mine
+            ? 'rounded bg-white/20 px-1 font-semibold text-on-primary'
+            : 'font-semibold text-primary'
+        }
+      >
         @{hit.nick}
       </span>,
     )
@@ -72,7 +85,7 @@ export function MessageBubble({
             : 'bg-surface-low text-on-surface ring-1 ring-outline-variant/60'
         }`}
       >
-        {renderBody(message.body, message.mentions, members, myMemberId)}
+        {renderBody(message.body, message.mentions, members, myMemberId, mine)}
       </div>
     </li>
   )

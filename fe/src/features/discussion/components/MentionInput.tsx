@@ -66,9 +66,10 @@ export function MentionInput({
     if (query === null) return []
     const q = query.toLowerCase()
     return members
+      .filter((m) => m.id !== myMemberId && !m.isMe)
       .filter((m) => !q || m.nickname.toLowerCase().includes(q))
       .slice(0, 8)
-  }, [members, query])
+  }, [members, myMemberId, query])
 
   const open = query !== null
 
@@ -147,10 +148,28 @@ export function MentionInput({
     })
   }
 
+  function mentionIdsFromText(body: string) {
+    const extra: string[] = []
+    for (const m of members) {
+      if (m.id === myMemberId || m.isMe) continue
+      const nick = m.nickname.trim()
+      if (!nick) continue
+      const token = `@${nick}`
+      const idx = body.toLowerCase().indexOf(token.toLowerCase())
+      if (idx < 0) continue
+      const before = idx === 0 || /\s/.test(body[idx - 1] ?? ' ')
+      const afterCh = body[idx + token.length]
+      const after = afterCh == null || /[\s.,!?;:]/.test(afterCh)
+      if (before && after) extra.push(m.id)
+    }
+    return extra
+  }
+
   function submit() {
     const body = text.trim()
     if (!body || disabled) return
-    onSend({ text: body, mentionIds })
+    const ids = [...new Set([...mentionIds, ...mentionIdsFromText(body)])]
+    onSend({ text: body, mentionIds: ids })
     setText('')
     setMentionIds([])
     setQuery(null)

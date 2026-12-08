@@ -72,15 +72,7 @@ func (s *Service) Send(ctx context.Context, actorID, groupID string, in SendInpu
 		byID[m.ID] = m
 		userIDs = append(userIDs, m.UserID)
 	}
-	mentions := uniqueNonEmpty(in.MentionIDs)
-	for _, mid := range mentions {
-		if _, ok := byID[mid]; !ok {
-			return nil, domain.NewError(domain.ErrValidation, "Thành viên được nhắc không thuộc nhóm")
-		}
-		if mid == me.ID {
-			return nil, domain.NewError(domain.ErrValidation, "Không thể tự nhắc mình")
-		}
-	}
+	mentions := resolveMentionIDs(in.MentionIDs, body, members, me.ID)
 
 	msg := &domain.GroupMessage{
 		ID:        s.ids.New(),
@@ -107,15 +99,33 @@ func (s *Service) Send(ctx context.Context, actorID, groupID string, in SendInpu
 		s.hub.PublishToUsers(userIDs, msg.ID, "message.created", payload)
 	}
 	if s.notify != nil {
+		preview := me.Nickname + ": " + truncateRunes(body, 80)
+		link := "/groups/" + groupID + "/discussion"
+		mentioned := make(map[string]struct{}, len(mentions))
 		for _, mid := range mentions {
 			target := byID[mid]
+			mentioned[target.UserID] = struct{}{}
 			_ = s.notify.Notify(ctx, target.UserID, string(domain.NotificationTypeMention), map[string]any{
 				"title":     "Bạn được nhắc trong nhóm",
-				"body":      me.Nickname + ": " + truncateRunes(body, 80),
+				"body":      preview,
 				"groupId":   groupID,
 				"messageId": msg.ID,
 				"memberId":  me.ID,
-				"link":      "/groups/" + groupID + "/discussion",
+				"link":      link,
+			})
+		}
+		for _, m := range members {
+			if m.UserID == "" || m.UserID == actorID {
+				continue
+			}
+			if _, ok := mentioned[m.UserID]; ok {
+				continue
+			}
+			_ = s.notify.Push(ctx, m.UserID, "Tin nhắn mới", preview, map[string]any{
+				"groupId":   groupID,
+				"messageId": msg.ID,
+				"memberId":  me.ID,
+				"link":      link,
 			})
 		}
 	}
@@ -192,6 +202,45 @@ func (s *Service) List(ctx context.Context, actorID, groupID string, before *tim
 		rows[i], rows[j] = rows[j], rows[i]
 	}
 	return &ListResult{Messages: rows, Next: next}, nil
+}
+
+func resolveMentionIDs(explicit []string, body string, members []domain.MemberProfile, selfMemberID string) []string {
+	byNick := make(map[string]string, len(members))
+	valid := make(map[string]struct{}, len(members))
+	for _, m := range members {
+		valid[m.ID] = struct{}{}
+		key := strings.ToLower(strings.TrimSpace(m.Nickname))
+		if key != "" {
+			byNick[key] = m.ID
+		}
+	}
+	ids := append([]string{}, explicit...)
+	fields := strings.Fields(body)
+	for _, f := range fields {
+		if !strings.HasPrefix(f, "@") {
+			continue
+		}
+		nick := strings.ToLower(strings.Trim(f[1:], ".,!?;:"))
+		if id, ok := byNick[nick]; ok {
+			ids = append(ids, id)
+		}
+	}
+	seen := map[string]struct{}{}
+	var out []string
+	for _, id := range uniqueNonEmpty(ids) {
+		if id == selfMemberID {
+			continue
+		}
+		if _, ok := valid[id]; !ok {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
 }
 
 func uniqueNonEmpty(ids []string) []string {

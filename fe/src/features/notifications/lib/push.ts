@@ -9,9 +9,42 @@ function urlBase64ToUint8Array(base64String: string) {
   return out
 }
 
+function isStandalonePwa() {
+  if (typeof window === 'undefined') return false
+  const nav = navigator as Navigator & { standalone?: boolean }
+  return window.matchMedia('(display-mode: standalone)').matches || Boolean(nav.standalone)
+}
+
+function isIos() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+}
+
+export type PushStatus = 'on' | 'prompt' | 'denied' | 'need-pwa' | 'unsupported'
+
+/** Subscribe if permission already granted; otherwise say whether we should ask. */
+export async function syncWebPush(): Promise<PushStatus> {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return 'unsupported'
+  }
+  if (isIos() && !isStandalonePwa()) return 'need-pwa'
+  if (Notification.permission === 'denied') return 'denied'
+  if (Notification.permission === 'granted') {
+    try {
+      await enableWebPush()
+      return 'on'
+    } catch {
+      return 'prompt'
+    }
+  }
+  return 'prompt'
+}
+
 export async function enableWebPush(): Promise<string> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     throw new Error('Trình duyệt không hỗ trợ thông báo đẩy')
+  }
+  if (isIos() && !isStandalonePwa()) {
+    throw new Error('Thêm ChiaLẹ ra Màn hình chính rồi bật thông báo trong app')
   }
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') {

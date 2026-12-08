@@ -68,14 +68,6 @@ func (s *Service) Notify(ctx context.Context, userID string, notifType string, p
 	}
 	if s.hub != nil && s.hub.HasConnection(userID) {
 		s.hub.Publish(userID, n.ID, "notification.created", eventPayload)
-		return nil
-	}
-	if s.push == nil {
-		return nil
-	}
-	subs, err := s.store.ListPushByUser(ctx, userID)
-	if err != nil {
-		return err
 	}
 	title := "ChiaLẹ"
 	body := "Bạn có thông báo mới"
@@ -84,6 +76,25 @@ func (s *Service) Notify(ctx context.Context, userID string, notifType string, p
 	}
 	if b, ok := payload["body"].(string); ok && b != "" {
 		body = b
+	}
+	// Always attempt Web Push. A backgrounded iOS PWA often still has an SSE
+	// socket open, so skipping push here used to swallow notifications.
+	return s.Push(ctx, userID, title, body, payload)
+}
+
+func (s *Service) Push(ctx context.Context, userID, title, body string, payload map[string]any) error {
+	if s.push == nil {
+		return nil
+	}
+	subs, err := s.store.ListPushByUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if title == "" {
+		title = "ChiaLẹ"
+	}
+	if body == "" {
+		body = "Bạn có thông báo mới"
 	}
 	for _, sub := range subs {
 		if err := s.push.Send(ctx, sub.Endpoint, sub.P256dh, sub.Auth, title, body, payload); err != nil {

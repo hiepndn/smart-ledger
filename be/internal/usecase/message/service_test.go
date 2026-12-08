@@ -70,6 +70,10 @@ func (n *memNotify) Notify(context.Context, string, string, map[string]any) erro
 	return nil
 }
 
+func (n *memNotify) Push(context.Context, string, string, string, map[string]any) error {
+	return nil
+}
+
 func TestSendWithMention(t *testing.T) {
 	groups := memGroups{members: []domain.MemberProfile{
 		{GroupMember: domain.GroupMember{ID: "m1", UserID: "u1", Nickname: "Minh"}},
@@ -95,13 +99,35 @@ func TestSendWithMention(t *testing.T) {
 	}
 }
 
-func TestSendRejectsUnknownMention(t *testing.T) {
+func TestSendParsesMentionFromBody(t *testing.T) {
+	groups := memGroups{members: []domain.MemberProfile{
+		{GroupMember: domain.GroupMember{ID: "m1", UserID: "u1", Nickname: "Minh"}},
+		{GroupMember: domain.GroupMember{ID: "m2", UserID: "u2", Nickname: "Lan"}},
+	}}
+	notify := &memNotify{}
+	svc := NewService(groups, &memMsgs{}, notify, &memHub{}, security.ULIDGenerator{}, usecase.RealClock{})
+	msg, err := svc.Send(context.Background(), "u1", "g1", SendInput{Body: "@Lan nhớ CK nhé"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msg.Mentions) != 1 || msg.Mentions[0] != "m2" {
+		t.Fatalf("got %+v", msg)
+	}
+	if notify.n != 1 {
+		t.Fatalf("notify=%d", notify.n)
+	}
+}
+
+func TestSendIgnoresUnknownAndSelfMention(t *testing.T) {
 	groups := memGroups{members: []domain.MemberProfile{
 		{GroupMember: domain.GroupMember{ID: "m1", UserID: "u1", Nickname: "Minh"}},
 	}}
 	svc := NewService(groups, &memMsgs{}, &memNotify{}, &memHub{}, security.ULIDGenerator{}, usecase.RealClock{})
-	_, err := svc.Send(context.Background(), "u1", "g1", SendInput{Body: "hi", MentionIDs: []string{"x"}})
-	if err == nil {
-		t.Fatal("want validation error")
+	msg, err := svc.Send(context.Background(), "u1", "g1", SendInput{Body: "hi", MentionIDs: []string{"x", "m1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msg.Mentions) != 0 {
+		t.Fatalf("got %+v", msg)
 	}
 }

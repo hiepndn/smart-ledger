@@ -19,6 +19,27 @@
       content="ChiaLẹ — ứng dụng chia tiền nhóm mobile-first. Gom hàng chục khoản ăn uống, tách bạch từng buổi chơi và tự động rút gọn số lần chuyển khoản."
     />
     <title>ChiaLẹ — Đi chơi vui, chia tiền khỏi nghĩ</title>
+    <style>
+      /* iOS 26/27 scroll pocket blurs ~105pt from the status bar into the header.
+         theme-color does not stop it. A full-width opaque fixed strip taller than
+         10px at the top edge makes WebKit paint a solid fill instead. */
+      #ios-status-fill {
+        display: none;
+      }
+      @media (max-width: 899px) {
+        #ios-status-fill {
+          display: block;
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          z-index: 1;
+          height: 12px;
+          pointer-events: none;
+          background-color: #fbf9f5;
+        }
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,6 +48,7 @@
     />
   </head>
   <body>
+    <div id="ios-status-fill" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>

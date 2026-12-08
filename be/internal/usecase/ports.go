@@ -59,6 +59,8 @@ type EventHub interface {
 // Notifier persists inbox notifications and fans out to SSE / Web Push.
 type Notifier interface {
 	Notify(ctx context.Context, userID string, notifType string, payload map[string]any) error
+	// Push sends a device notification without writing an inbox row.
+	Push(ctx context.Context, userID, title, body string, payload map[string]any) error
 }
 
 // Auditor records money-related mutations on a durable audit log.

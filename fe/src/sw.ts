@@ -17,38 +17,46 @@ registerRoute(
 )
 
 self.addEventListener('push', (event) => {
-  let title = 'ChiaLẹ'
-  let body = 'Bạn có thông báo mới'
-  let url = '/notifications'
-  try {
-    const data = event.data
-      ? (event.data.json() as {
-          title?: string
-          body?: string
-          link?: string
-          type?: string
-          silent?: boolean
-          data?: { type?: string; silent?: boolean; link?: string }
-        })
-      : null
-    if (data?.silent || data?.type === 'probe' || data?.data?.silent || data?.data?.type === 'probe') {
-      return
-    }
-    if (data?.title) title = data.title
-    if (data?.body) body = data.body
-    if (data?.link) url = data.link
-    else if (data?.data?.link) url = data.data.link
-  } catch {
-    const text = event.data?.text()
-    if (text) body = text
-  }
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      data: { url },
-      icon: '/pwa-192.png',
-      badge: '/pwa-192.png',
-    }),
+    (async () => {
+      let title = 'ChiaLẹ'
+      let body = 'Bạn có thông báo mới'
+      let url = '/notifications'
+      try {
+        const data = event.data
+          ? (event.data.json() as {
+              title?: string
+              body?: string
+              link?: string
+              type?: string
+              silent?: boolean
+              data?: { type?: string; silent?: boolean; link?: string }
+            })
+          : null
+        if (data?.silent || data?.type === 'probe' || data?.data?.silent || data?.data?.type === 'probe') {
+          return
+        }
+        if (data?.title) title = data.title
+        if (data?.body) body = data.body
+        if (data?.link) url = data.link
+        else if (data?.data?.link) url = data.data.link
+      } catch {
+        const text = event.data?.text()
+        if (text) body = text
+      }
+
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (windows.some((c) => (c as WindowClient).visibilityState === 'visible')) {
+        return
+      }
+
+      await self.registration.showNotification(title, {
+        body,
+        data: { url },
+        icon: '/pwa-192.png',
+        badge: '/pwa-192.png',
+      })
+    })(),
   )
 })
 
