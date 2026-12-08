@@ -1,0 +1,22 @@
+# Local optional Postgres only.
+# Storage = Supabase S3 (no MinIO). DB can also point to Supabase via DATABASE_URL.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: smartsplit-postgres
+    environment:
+      POSTGRES_USER: smartsplit
+      POSTGRES_PASSWORD: smartsplit
+      POSTGRES_DB: smartsplit
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartsplit -d smartsplit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

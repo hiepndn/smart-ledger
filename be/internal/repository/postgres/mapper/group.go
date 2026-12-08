@@ -1,0 +1,74 @@
+package mapper
+
+import (
+	"smartsplit/internal/domain"
+	"smartsplit/internal/repository/postgres/model"
+)
+
+func GroupToDomain(m *model.Group) *domain.Group {
+	if m == nil {
+		return nil
+	}
+	return &domain.Group{
+		ID:           m.ID,
+		Name:         m.Name,
+		InviteCode:   m.InviteCode,
+		RoundingUnit: m.RoundingUnit,
+		CreatedByID:  m.CreatedByID,
+		CreatedAt:    m.CreatedAt,
+		UpdatedAt:    m.UpdatedAt,
+		DeletedAt:    m.DeletedAt,
+	}
+}
+
+func GroupToModel(d *domain.Group) *model.Group {
+	if d == nil {
+		return nil
+	}
+	return &model.Group{
+		ID:           d.ID,
+		Name:         d.Name,
+		InviteCode:   d.InviteCode,
+		RoundingUnit: d.RoundingUnit,
+		CreatedByID:  d.CreatedByID,
+		CreatedAt:    d.CreatedAt,
+		UpdatedAt:    d.UpdatedAt,
+		DeletedAt:    d.DeletedAt,
+	}
+}
+
+func MemberToModel(d *domain.GroupMember) *model.GroupMember {
+	if d == nil {
+		return nil
+	}
+	return &model.GroupMember{
+		ID:               d.ID,
+		GroupID:          d.GroupID,
+		UserID:           d.UserID,
+		Nickname:         d.Nickname,
+		Role:             string(d.Role),
+		OverrideBankBin:  d.OverrideBankBin,
+		OverrideAccNo:    d.OverrideAccNo,
+		OverrideQRFileID: d.OverrideQRFileID,
+		CreatedAt:        d.CreatedAt,
+		DeletedAt:        d.DeletedAt,
+	}
+}
+
+func MemberToDomain(m *model.GroupMember) *domain.GroupMember {
+	if m == nil {
+		return nil
+	}
+	return &domain.GroupMember{
+		ID:               m.ID,
+		GroupID:          m.GroupID,
+		UserID:           m.UserID,
+		Nickname:         m.Nickname,
+		Role:             domain.MemberRole(m.Role),
+		OverrideBankBin:  m.OverrideBankBin,
+		OverrideAccNo:    m.OverrideAccNo,
+		OverrideQRFileID: m.OverrideQRFileID,
+		CreatedAt:        m.CreatedAt,
+		DeletedAt:        m.DeletedAt,
+	}
+}

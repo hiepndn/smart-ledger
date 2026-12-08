@@ -1,0 +1,161 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Be Vietnam Pro: đủ glyph tiếng Việt — tránh “ở/ứ/ệ” bị fallback font nhạt */
+  --font-display: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Source Code Pro', ui-monospace, monospace;
+
+  --color-accent: #d97706;
+  --color-success: #15803d;
+  --color-on-success: #ffffff;
+  --color-success-container: #dcfce7;
+  --color-on-success-container: #14532d;
+  --color-warning: #b45309;
+  --color-on-warning: #ffffff;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #78350f;
+
+  --color-primary: #5300b7;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #6d28d9;
+  --color-on-primary-container: #dac5ff;
+  --color-secondary: #904d00;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fe932c;
+  --color-on-secondary-container: #663500;
+  --color-tertiary: #6b3000;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-background: #fbf9f5;
+  --color-on-background: #1b1c1a;
+  --color-surface: #fbf9f5;
+  --color-surface-dim: #dbdad6;
+  --color-surface-bright: #fbf9f5;
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f5f3ef;
+  --color-surface-container: #efeeea;
+  --color-surface-high: #eae8e4;
+  --color-surface-highest: #e4e2de;
+  --color-on-surface: #1b1c1a;
+  --color-surface-variant: #e9dff4;
+  --color-on-surface-variant: #4a4455;
+  --color-outline: #7b7486;
+  --color-outline-variant: #ccc3d7;
+  --color-inverse-surface: #30312e;
+  --color-inverse-on-surface: #f2f0ed;
+  --color-inverse-primary: #d3bbff;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+
+  --shadow-card: 0 1px 0 rgb(27 28 26 / 0.04);
+}
+
+html {
+  scroll-behavior: smooth;
+  /* Overlay scrollbar — không chiếm chỗ layout, không đẩy thanh menu */
+  overflow-y: scroll;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(27 28 26 / 0.28) transparent;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--color-background);
+  color: var(--color-on-background);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* Floating / overlay scrollbar (WebKit) */
+html::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb {
+  background: rgb(27 28 26 / 0.28);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  background: rgb(27 28 26 / 0.45);
+  background-clip: padding-box;
+}
+
+html::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Apple-style liquid glass — mobile group tab bar only */
+.liquid-glass {
+  position: relative;
+  background: rgb(255 255 255 / 0.22);
+  backdrop-filter: blur(40px) saturate(220%) brightness(1.08);
+  -webkit-backdrop-filter: blur(40px) saturate(220%) brightness(1.08);
+  box-shadow:
+    0 12px 32px rgb(27 28 26 / 0.14),
+    0 2px 10px rgb(27 28 26 / 0.06),
+    inset 0 1.5px 0 rgb(255 255 255 / 0.72),
+    inset 0 -1px 0 rgb(27 28 26 / 0.06),
+    0 0 0 0.5px rgb(255 255 255 / 0.55);
+}
+
+.liquid-glass::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.42) 0%,
+    rgb(255 255 255 / 0.06) 42%,
+    transparent 70%
+  );
+}
+
+.liquid-glass::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.4);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass {
+    background: rgb(255 255 255 / 0.88);
+  }
+}
+
+@keyframes chial-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.chial-toast-in {
+  animation: chial-toast-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://REPLACE_WITH_RENDER_URL/api/:path*"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "https://REPLACE_WITH_RENDER_URL/auth/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://REPLACE_WITH_RENDER_URL/health"
+    },
+    {
+      "source": "/events",
+      "destination": "https://REPLACE_WITH_RENDER_URL/events"
+    },
+    {
+      "source": "/((?!api/|auth/|health|events).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+
+import { ApiError } from '@/shared/api/client'
+import { addMemberByUsername } from '@/features/members/api/members'
+import { Button } from '@/shared/ui/Button'
+import { TextField } from '@/shared/ui/TextField'
+import { formatDong } from '@/shared/lib/money'
+import { routes } from '@/shared/config/routes'
+
+import { createGroup } from '../api/groups'
+import { createGroupSchema, roundingUnits } from '../model/schema'
+
+function normalizeUsername(raw: string) {
+  return raw.trim().replace(/^@+/, '')
+}
+
+export function CreateGroupForm() {
+  const navigate = useNavigate()
+  const [name, setName] = useState('')
+  const [roundingUnit, setRoundingUnit] = useState<(typeof roundingUnits)[number]>(1000)
+  const [memberInput, setMemberInput] = useState('')
+  const [usernames, setUsernames] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  function addUsernameChip(raw: string) {
+    const u = normalizeUsername(raw)
+    if (!u) return
+    setUsernames((prev) => (prev.some((x) => x.toLowerCase() === u.toLowerCase()) ? prev : [...prev, u]))
+    setMemberInput('')
+  }
+
+  function onMemberKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' || event.key === ',' || event.key === ' ') {
+      event.preventDefault()
+      addUsernameChip(memberInput)
+    }
+    if (event.key === 'Backspace' && !memberInput && usernames.length > 0) {
+      setUsernames((prev) => prev.slice(0, -1))
+    }
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    if (memberInput.trim()) {
+      addUsernameChip(memberInput)
+    }
+    const pending = memberInput.trim()
+      ? [...usernames, normalizeUsername(memberInput)].filter(
+          (u, i, arr) => u && arr.findIndex((x) => x.toLowerCase() === u.toLowerCase()) === i,
+        )
+      : usernames
+
+    const parsed = createGroupSchema.safeParse({ name, roundingUnit })
+    if (!parsed.success) {
+      setFieldError(parsed.error.issues[0]?.message ?? 'Kiểm tra lại form')
+      return
+    }
+    setFieldError(null)
+    setSubmitting(true)
+    try {
+      const group = await createGroup(parsed.data)
+      const failed: string[] = []
+      for (const username of pending) {
+        try {
+          await addMemberByUsername(group.id, username)
+        } catch {
+          failed.push(username)
+        }
+      }
+      if (failed.length > 0) {
+        navigate(routes.groupInfo(group.id), {
+          replace: true,
+          state: { addMemberWarning: `Không thêm được: ${failed.map((u) => `@${u}`).join(', ')}` },
+        })
+        return
+      }
+      navigate(routes.group(group.id), { replace: true })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không tạo được nhóm. Thử lại.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <form className="space-y-5" onSubmit={(e) => void onSubmit(e)} noValidate>
+      <TextField
+        label="Tên nhóm"
+        autoComplete="off"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        error={fieldError ?? undefined}
+      />
+
+      <fieldset>
+        <legend className="text-[13px] font-medium text-on-surface">Đơn vị làm tròn</legend>
+        <p className="mt-1 text-xs text-on-surface-variant">
+          Khi chia lẻ, số tiền mỗi người được làm tròn tới mức này.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {roundingUnits.map((unit) => {
+            const active = unit === roundingUnit
+            return (
+              <button
+                key={unit}
+                type="button"
+                onClick={() => setRoundingUnit(unit)}
+                className={`h-10 rounded-full px-3.5 text-sm font-medium transition-colors duration-100 ${
+                  active
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-high text-on-surface hover:bg-surface-highest'
+                }`}
+              >
+                {formatDong(unit)}
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
+
+      <div>
+        <label className="text-[13px] font-medium text-on-surface" htmlFor="create-group-members">
+          Thêm thành viên nhanh
+        </label>
+        <p className="mt-1 text-xs text-on-surface-variant">
+          Nhập @username (đã có tài khoản). Enter để thêm nhiều người.
+        </p>
+        {usernames.length > 0 ? (
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {usernames.map((u) => (
+              <li key={u}>
+                <button
+                  type="button"
+                  onClick={() => setUsernames((prev) => prev.filter((x) => x !== u))}
+                  className="inline-flex items-center gap-1 rounded-full bg-surface-high px-2.5 py-1 text-xs font-medium text-on-surface"
+                >
+                  @{u}
+                  <span aria-hidden>×</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="mt-2 flex gap-2">
+          <input
+            id="create-group-members"
+            value={memberInput}
+            onChange={(e) => setMemberInput(e.target.value)}
+            onKeyDown={onMemberKeyDown}
+            onBlur={() => {
+              if (memberInput.trim()) addUsernameChip(memberInput)
+            }}
+            placeholder="@username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            className="h-11 min-w-0 flex-1 rounded-lg bg-background px-3 text-sm outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!normalizeUsername(memberInput)}
+            onClick={() => addUsernameChip(memberInput)}
+          >
+            Thêm
+          </Button>
+        </div>
+      </div>
+
+      {error ? (
+        <p className="rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          {submitting ? 'Đang tạo…' : 'Tạo nhóm'}
+        </Button>
+        <Button to={routes.home} variant="ghost" size="lg" className="w-full">
+          Hủy
+        </Button>
+      </div>
+    </form>
+  )
+}

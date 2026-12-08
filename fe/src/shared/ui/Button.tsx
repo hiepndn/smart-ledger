@@ -1,0 +1,65 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+
+type ButtonVariant = 'primary' | 'ghost' | 'plain' | 'outline'
+type ButtonSize = 'md' | 'lg'
+
+const variants: Record<ButtonVariant, string> = {
+  primary:
+    'bg-primary text-on-primary hover:bg-primary-container active:bg-primary',
+  ghost: 'bg-transparent text-primary hover:bg-surface-variant/60',
+  plain: 'bg-transparent text-on-surface hover:bg-surface-low',
+  outline:
+    'bg-surface-lowest text-primary ring-1 ring-inset ring-outline-variant hover:bg-surface-low',
+}
+
+const sizes: Record<ButtonSize, string> = {
+  md: 'h-10 px-4 text-sm',
+  lg: 'h-12 px-6 text-[15px]',
+}
+
+type CommonProps = {
+  variant?: ButtonVariant
+  size?: ButtonSize
+  className?: string
+  children: ReactNode
+}
+
+type ButtonAsButton = CommonProps &
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & {
+    to?: undefined
+  }
+
+type ButtonAsLink = CommonProps & {
+  to: string
+}
+
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  children,
+  ...rest
+}: ButtonAsButton | ButtonAsLink) {
+  const classes = [
+    'inline-flex items-center justify-center rounded-lg font-display font-semibold tracking-tight transition-colors duration-100 ease-out',
+    variants[variant],
+    sizes[size],
+    className,
+  ].join(' ')
+
+  if ('to' in rest && rest.to) {
+    return (
+      <Link to={rest.to} className={classes}>
+        {children}
+      </Link>
+    )
+  }
+
+  const buttonProps = rest as ButtonAsButton
+  return (
+    <button type={buttonProps.type ?? 'button'} className={classes} {...buttonProps}>
+      {children}
+    </button>
+  )
+}

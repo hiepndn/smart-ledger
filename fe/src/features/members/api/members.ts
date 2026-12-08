@@ -1,0 +1,46 @@
+import { apiClient } from '@/shared/api/client'
+
+export type MemberDTO = {
+  id: string
+  userId: string
+  nickname: string
+  role: 'ADMIN' | 'MEMBER'
+  isMe: boolean
+  bankBin: string | null
+  accountNo: string | null
+  accountName: string | null
+  qrUrl: string | null
+}
+
+export function listMembers(groupId: string) {
+  return apiClient<{ members: MemberDTO[] }>(`/api/v1/groups/${groupId}/members`)
+}
+
+export function joinGroup(inviteCode: string) {
+  return apiClient<{ id: string; name: string; inviteCode: string; roundingUnit: number }>(
+    `/api/v1/groups/join`,
+    { method: 'POST', body: { inviteCode } },
+  )
+}
+
+export function addMemberByUsername(groupId: string, username: string) {
+  return apiClient<MemberDTO>(`/api/v1/groups/${groupId}/members`, {
+    method: 'POST',
+    body: { username },
+  })
+}
+
+export function leaveGroup(groupId: string) {
+  return apiClient<void>(`/api/v1/groups/${groupId}/leave`, { method: 'POST' })
+}
+
+export function deleteGroup(groupId: string) {
+  return apiClient<void>(`/api/v1/groups/${groupId}`, { method: 'DELETE' })
+}
+
+export function renameGroup(groupId: string, name: string) {
+  return apiClient<{ id: string; name: string; inviteCode: string; roundingUnit: number }>(
+    `/api/v1/groups/${groupId}`,
+    { method: 'PATCH', body: { name } },
+  )
+}

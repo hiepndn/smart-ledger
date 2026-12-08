@@ -1,0 +1,33 @@
+# Blueprint for Render (https://render.com/docs/blueprint-spec)
+# Connect this repo, set root/service from this file, then fill secrets in the dashboard.
+services:
+  - type: web
+    name: smartsplit-api
+    runtime: docker
+    rootDir: be
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: COOKIE_DOMAIN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URL
+        sync: false
+      - key: CRON_SECRET
+        generateValue: true

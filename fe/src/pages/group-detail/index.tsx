@@ -1,0 +1,5 @@
+export { GroupWorkspace as GroupWorkspaceLayout } from '@/features/groups/components/workspace/GroupWorkspace'
+export { SplitScreen as GroupSplitPage } from '@/features/groups/components/workspace/SplitScreen'
+export { DiscussionPanel as GroupDiscussionPage } from '@/features/discussion/components/DiscussionPanel'
+export { StorageScreen as GroupStoragePage } from '@/features/groups/components/workspace/StorageScreen'
+export { InfoScreen as GroupInfoPage } from '@/features/groups/components/workspace/InfoScreen'

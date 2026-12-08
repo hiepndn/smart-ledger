@@ -1,0 +1,371 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+
+import { ApiError } from '@/shared/api/client'
+import { addMemberByUsername, deleteGroup, leaveGroup, renameGroup } from '@/features/members/api/members'
+import { queryKeys } from '@/shared/api/query-keys'
+import { routes } from '@/shared/config/routes'
+import { BackLink } from '@/shared/ui/BackLink'
+import { Button } from '@/shared/ui/Button'
+import { initials } from '@/shared/lib/initials'
+import { formatDong, sessionHeading } from '@/shared/lib/money'
+
+import { sessionStatusClass, sessionStatusLabel } from './SessionCard'
+import type { GroupWorkspaceContext } from './workspace-context'
+
+export function InfoScreen() {
+  const { group, groupId, members, sessions } = useOutletContext<GroupWorkspaceContext>()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const queryClient = useQueryClient()
+  const [copied, setCopied] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [name, setName] = useState(group.name)
+  const [username, setUsername] = useState('')
+  const [showAdd, setShowAdd] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const isAdmin = members.some((m) => m.isMe && m.role === 'ADMIN')
+
+  useEffect(() => {
+    const warning = (location.state as { addMemberWarning?: string } | null)?.addMemberWarning
+    if (!warning) return
+    setError(warning)
+    setShowAdd(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(group.inviteCode)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      setError('Không sao chép được mã.')
+    }
+  }
+
+  async function onAddMember(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    setBusy(true)
+    try {
+      await addMemberByUsername(groupId, username)
+      setUsername('')
+      setShowAdd(false)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.members(groupId) })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không thêm được thành viên.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onRename(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    setBusy(true)
+    try {
+      await renameGroup(groupId, name)
+      setRenaming(false)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không đổi được tên.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onLeave() {
+    if (!window.confirm('Rời nhóm này? Bạn sẽ không thấy các buổi chơi nữa.')) return
+    setError(null)
+    setBusy(true)
+    try {
+      await leaveGroup(groupId)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.groups })
+      navigate(routes.home, { replace: true })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không rời được nhóm.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onDeleteGroup() {
+    setError(null)
+    setBusy(true)
+    try {
+      await deleteGroup(groupId)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.groups })
+      navigate(routes.home, { replace: true })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không xoá được nhóm.')
+      setConfirmDelete(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inviteCard = (
+    <section className="rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70">
+      <p className="text-xs font-medium tracking-wide text-on-surface-variant uppercase">Mã mời tham gia nhóm</p>
+      <p className="mt-1 text-xs text-on-surface-variant">
+        Sao chép gửi bạn bè — họ đăng nhập rồi dán mã để vào nhóm
+      </p>
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-low px-3 py-3">
+        <p className="font-mono text-lg font-bold tracking-wider text-primary">{group.inviteCode}</p>
+        <button
+          type="button"
+          onClick={() => void copyCode()}
+          className="inline-flex items-center gap-1 rounded-full bg-surface-variant px-3 py-1.5 text-[12px] font-semibold text-primary"
+        >
+          {copied ? 'Đã chép' : 'Sao chép'}
+        </button>
+      </div>
+    </section>
+  )
+
+  const memberList = (
+    <section className="rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display text-base font-semibold text-on-surface">
+          Thành viên trong nhóm ({members.length})
+        </h2>
+        <button
+          type="button"
+          onClick={() => setShowAdd((v) => !v)}
+          className="text-xs font-semibold text-primary"
+        >
+          Thêm nhanh
+        </button>
+      </div>
+      {showAdd ? (
+        <form onSubmit={(e) => void onAddMember(e)} className="mt-3 space-y-2">
+          <div className="flex gap-2">
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="@username hoặc tên đăng nhập"
+              autoCapitalize="none"
+              autoCorrect="off"
+              className="h-10 min-w-0 flex-1 rounded-lg px-3 text-sm ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary"
+            />
+            <Button type="submit" disabled={busy || !username.trim()}>
+              Thêm
+            </Button>
+          </div>
+          <p className="text-[11px] text-on-surface-variant">
+            Bạn bè phải đã có tài khoản ChiaLẹ
+          </p>
+        </form>
+      ) : null}
+      <ul className="mt-3 divide-y divide-outline-variant/50">
+        {members.map((m) => (
+          <li key={m.id} className="flex items-center gap-3 py-2.5">
+            <span className="flex size-9 items-center justify-center rounded-full bg-surface-variant text-xs font-semibold text-primary">
+              {initials(m.nickname)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-on-surface">
+              {m.nickname}
+              {m.isMe ? ' (Bạn)' : ''}
+            </span>
+            <span className="text-xs text-on-surface-variant">
+              {m.role === 'ADMIN' ? 'Trưởng nhóm' : 'Thành viên'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+
+  const sessionList = (
+    <section className="rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70">
+      <h2 className="font-display text-base font-semibold text-on-surface">
+        Lịch sử buổi đi ({sessions.length})
+      </h2>
+      {sessions.length === 0 ? (
+        <p className="mt-3 text-sm text-on-surface-variant">Chưa có buổi chơi.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-outline-variant/50">
+          {sessions.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
+              <div>
+                <p className="text-sm font-medium text-on-surface">{sessionHeading(s.title, s.sessionDate)}</p>
+                <p className="text-xs text-on-surface-variant">
+                  {s.expenseCount} khoản chi · Tổng {formatDong(s.totalAmount)}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${sessionStatusClass(s.status)}`}
+              >
+                {sessionStatusLabel(s.status)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+
+  return (
+    <div className="mx-auto w-full max-w-[1100px] px-4 py-4 min-[900px]:px-6 min-[900px]:py-6">
+      <header className="flex items-start justify-between gap-3 min-[900px]:hidden">
+        <div>
+          <BackLink to={routes.group(groupId)}>{group.name}</BackLink>
+          <h1 className="mt-2 font-display text-xl font-bold text-on-surface">Thông tin nhóm</h1>
+        </div>
+        {isAdmin ? (
+          <button
+            type="button"
+            onClick={() => setRenaming((v) => !v)}
+            className="text-sm font-semibold text-primary"
+          >
+            Đổi tên
+          </button>
+        ) : null}
+      </header>
+
+      <header className="hidden items-start justify-between gap-4 min-[900px]:flex">
+        <div>
+          <h1 className="font-display text-[34px] leading-10 font-bold tracking-[-0.25px] text-on-surface">
+            Thông tin nhóm — {group.name}
+          </h1>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            Quản lý thành viên, mã mời và lịch sử các buổi đi chơi của nhóm.
+          </p>
+        </div>
+        <Button type="button" onClick={() => setShowAdd(true)}>
+          Thêm thành viên
+        </Button>
+      </header>
+
+      {renaming ? (
+        <form onSubmit={onRename} className="mt-4 flex gap-2">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="h-11 min-w-0 flex-1 rounded-lg px-3 text-sm ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary"
+          />
+          <Button type="submit" disabled={busy}>
+            Lưu
+          </Button>
+        </form>
+      ) : null}
+
+      {error ? (
+        <p className="mt-4 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">{error}</p>
+      ) : null}
+
+      <div className="mt-4 space-y-4 min-[900px]:mt-6 min-[900px]:grid min-[900px]:grid-cols-[1.2fr_0.8fr] min-[900px]:items-start min-[900px]:gap-4 min-[900px]:space-y-0">
+        <div className="space-y-4">
+          <div className="min-[900px]:hidden">{inviteCard}</div>
+          {memberList}
+          <div className="min-[900px]:hidden">{sessionList}</div>
+        </div>
+        <div className="hidden space-y-4 min-[900px]:block">
+          {inviteCard}
+          {sessionList}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => void onLeave()}
+              disabled={busy}
+              className="w-full rounded-lg bg-error-container px-4 py-2.5 text-sm font-semibold text-error"
+            >
+              Rời khỏi nhóm này
+            </button>
+            {isAdmin ? (
+              confirmDelete ? (
+                <div className="rounded-xl bg-error-container px-3 py-3 text-on-error-container">
+                  <p className="text-sm font-semibold">Xoá nhóm “{group.name}”?</p>
+                  <p className="mt-1 text-xs opacity-90">
+                    Nhóm sẽ ẩn với mọi thành viên. Mã mời hết hiệu lực.
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmDelete(false)}
+                      className="h-9 flex-1 rounded-lg bg-surface-lowest px-3 text-sm font-semibold text-on-surface ring-1 ring-outline-variant/70"
+                    >
+                      Huỷ
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void onDeleteGroup()}
+                      className="h-9 flex-1 rounded-lg bg-error px-3 text-sm font-semibold text-on-error"
+                    >
+                      {busy ? 'Đang xoá…' : 'Xoá nhóm'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(true)}
+                  className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-error ring-1 ring-error/40"
+                >
+                  Xoá nhóm
+                </button>
+              )
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5 space-y-2 min-[900px]:hidden">
+        <button
+          type="button"
+          onClick={() => void onLeave()}
+          disabled={busy}
+          className="w-full rounded-lg bg-error-container px-4 py-2.5 text-sm font-semibold text-error"
+        >
+          Rời khỏi nhóm này
+        </button>
+        {isAdmin ? (
+          confirmDelete ? (
+            <div className="rounded-xl bg-error-container px-3 py-3 text-on-error-container">
+              <p className="text-sm font-semibold">Xoá nhóm “{group.name}”?</p>
+              <p className="mt-1 text-xs opacity-90">
+                Nhóm sẽ ẩn với mọi thành viên. Mã mời hết hiệu lực.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(false)}
+                  className="h-9 flex-1 rounded-lg bg-surface-lowest px-3 text-sm font-semibold text-on-surface ring-1 ring-outline-variant/70"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onDeleteGroup()}
+                  className="h-9 flex-1 rounded-lg bg-error px-3 text-sm font-semibold text-on-error"
+                >
+                  {busy ? 'Đang xoá…' : 'Xoá nhóm'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmDelete(true)}
+              className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-error ring-1 ring-error/40"
+            >
+              Xoá nhóm
+            </button>
+          )
+        ) : null}
+      </div>
+    </div>
+  )
+}

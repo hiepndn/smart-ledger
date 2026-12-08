@@ -1,0 +1,10 @@
+.DS_Store
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+*.log
+.idea/
+.vscode/
+!fe/.vscode/extensions.json

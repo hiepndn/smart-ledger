@@ -1,0 +1,314 @@
+import { useMemo, useState } from 'react'
+
+import { ApiError } from '@/shared/api/client'
+import type { MemberDTO } from '@/features/members/api/members'
+import {
+  attachTransferProof,
+  type SessionSnapshotDTO,
+} from '@/features/sessions/api/sessions'
+import { compressImage, uploadGroupFile } from '@/features/storage'
+import { bankNameByBin } from '@/shared/lib/banks'
+import { formatDong } from '@/shared/lib/money'
+import {
+  buildFullTransferMessage,
+  buildTransferNote,
+} from '@/shared/lib/vietqr'
+import { Button } from '@/shared/ui/Button'
+import { VietQRCanvas } from '@/shared/ui/VietQRCanvas'
+
+export type TransferPayTarget = {
+  settlementId: string
+  toMemberId: string
+  fromMemberId: string
+  amount: number
+  sessionTitle: string
+  proofFileId?: string | null
+}
+
+export function TransferPaySheet({
+  groupId,
+  sessionId,
+  members,
+  transfer,
+  onClose,
+  onUpdated,
+}: {
+  groupId: string
+  sessionId: string
+  members: MemberDTO[]
+  transfer: TransferPayTarget
+  onClose: () => void
+  onUpdated?: (snap: SessionSnapshotDTO) => void
+}) {
+  const [copied, setCopied] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [proofFileId, setProofFileId] = useState<string | null>(transfer.proofFileId ?? null)
+  const [proofPreview, setProofPreview] = useState<string | null>(null)
+  const [proofBusy, setProofBusy] = useState(false)
+
+  const payee = members.find((m) => m.id === transfer.toMemberId) ?? null
+  const payer = members.find((m) => m.id === transfer.fromMemberId) ?? null
+  const me = members.find((m) => m.isMe)
+  const canAttach =
+    me?.id === transfer.fromMemberId || me?.id === transfer.toMemberId
+
+  const addInfo = useMemo(
+    () => buildTransferNote(transfer.sessionTitle, payer?.nickname ?? 'ChiaLe'),
+    [transfer.sessionTitle, payer?.nickname],
+  )
+
+  const canDynamic = Boolean(payee?.bankBin && payee?.accountNo)
+  const bankName = bankNameByBin(payee?.bankBin)
+
+  async function copy(label: string, text: string) {
+    setError(null)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(label)
+      window.setTimeout(() => setCopied(null), 1500)
+    } catch {
+      setError('Không sao chép được.')
+    }
+  }
+
+  async function shareQr() {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-vietqr-canvas]')
+    if (!canvas || !navigator.share) {
+      setError('Trình duyệt không hỗ trợ chia sẻ ảnh.')
+      return
+    }
+    try {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (!blob) throw new Error('empty')
+      const file = new File([blob], 'vietqr-chiale.png', { type: 'image/png' })
+      await navigator.share({
+        files: [file],
+        title: 'VietQR ChiaLẹ',
+        text: buildFullTransferMessage({
+          bankName,
+          accountNo: payee?.accountNo ?? '',
+          accountName: payee?.accountName,
+          amount: transfer.amount,
+          addInfo,
+        }),
+      })
+    } catch {
+      setError('Không chia sẻ được ảnh QR.')
+    }
+  }
+
+  async function onPickProof(file: File | null) {
+    if (!file || !canAttach) return
+    setError(null)
+    setProofBusy(true)
+    try {
+      const compressed = await compressImage(file)
+      const uploaded = await uploadGroupFile(groupId, compressed, {
+        category: 'TRANSFER_PROOF',
+        sessionId,
+      })
+      const next = await attachTransferProof(groupId, sessionId, transfer.settlementId, uploaded.id)
+      setProofFileId(uploaded.id)
+      setProofPreview(uploaded.url ?? URL.createObjectURL(compressed))
+      onUpdated?.(next)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không gắn bill CK được.')
+    } finally {
+      setProofBusy(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[92dvh] w-full max-w-md overflow-auto rounded-t-3xl bg-surface-lowest p-5 shadow-card sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-bold text-on-surface">Chuyển khoản</h2>
+            <p className="mt-0.5 text-sm text-on-surface-variant">
+              {payer?.nickname ?? 'Ai đó'} → {payee?.nickname ?? 'Người nhận'} · {formatDong(transfer.amount)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-surface-high px-3 py-1 text-xs font-semibold text-on-surface"
+          >
+            Đóng
+          </button>
+        </div>
+
+        <div className="mt-4">
+          {canDynamic && payee?.bankBin && payee.accountNo ? (
+            <div className="flex flex-col items-center gap-2">
+              <VietQRCanvas
+                input={{
+                  bankBin: payee.bankBin,
+                  accountNo: payee.accountNo,
+                  amount: transfer.amount,
+                  addInfo,
+                  accountName: payee.accountName,
+                }}
+                size={240}
+                className="rounded-xl bg-white ring-1 ring-outline-variant/50"
+              />
+              <p className="text-center text-[11px] text-on-surface-variant">
+                VietQR động · đã kèm số tiền + nội dung
+              </p>
+            </div>
+          ) : payee?.qrUrl ? (
+            <div className="flex flex-col items-center gap-2">
+              <img
+                src={payee.qrUrl}
+                alt={`QR ${payee.nickname}`}
+                className="size-60 rounded-xl bg-white object-contain p-2 ring-1 ring-outline-variant/50"
+              />
+              <p className="text-center text-[11px] text-on-surface-variant">
+                QR tĩnh — chưa có BIN/STK để gắn số tiền. Nhờ người nhận điền ngân hàng trong Tài khoản.
+              </p>
+            </div>
+          ) : (
+            <p className="rounded-xl bg-warning-container px-3 py-3 text-sm text-on-warning-container">
+              {payee?.nickname ?? 'Người nhận'} chưa có STK/QR. Nhờ họ cập nhật trong Tài khoản cá nhân.
+            </p>
+          )}
+        </div>
+
+        {payee?.accountNo ? (
+          <dl className="mt-4 space-y-1.5 rounded-xl bg-surface-low px-3 py-3 text-sm ring-1 ring-outline-variant/50">
+            {bankName ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-on-surface-variant">Ngân hàng</dt>
+                <dd className="font-medium text-on-surface">{bankName}</dd>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3">
+              <dt className="text-on-surface-variant">STK</dt>
+              <dd className="font-mono font-medium text-on-surface">{payee.accountNo}</dd>
+            </div>
+            {payee.accountName ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-on-surface-variant">Tên</dt>
+                <dd className="font-medium text-on-surface">{payee.accountName}</dd>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3">
+              <dt className="text-on-surface-variant">Số tiền</dt>
+              <dd className="font-mono font-semibold text-on-surface">{formatDong(transfer.amount)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-on-surface-variant">Nội dung</dt>
+              <dd className="max-w-[60%] truncate text-right font-medium text-on-surface">{addInfo}</dd>
+            </div>
+          </dl>
+        ) : null}
+
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <CopyBtn
+            label={copied === 'stk' ? 'Đã chép' : 'Chép STK'}
+            disabled={!payee?.accountNo}
+            onClick={() => void copy('stk', payee?.accountNo ?? '')}
+          />
+          <CopyBtn
+            label={copied === 'amount' ? 'Đã chép' : 'Chép số tiền'}
+            onClick={() => void copy('amount', String(transfer.amount))}
+          />
+          <CopyBtn
+            label={copied === 'note' ? 'Đã chép' : 'Chép nội dung'}
+            onClick={() => void copy('note', addInfo)}
+          />
+          <CopyBtn
+            label={copied === 'full' ? 'Đã chép' : 'Chép đủ tin CK'}
+            disabled={!payee?.accountNo}
+            onClick={() =>
+              void copy(
+                'full',
+                buildFullTransferMessage({
+                  bankName,
+                  accountNo: payee?.accountNo ?? '',
+                  accountName: payee?.accountName,
+                  amount: transfer.amount,
+                  addInfo,
+                }),
+              )
+            }
+          />
+        </div>
+
+        {canDynamic && typeof navigator !== 'undefined' && 'share' in navigator ? (
+          <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => void shareQr()}>
+            Chia sẻ ảnh QR
+          </Button>
+        ) : null}
+
+        {canAttach ? (
+          <div className="mt-4 rounded-xl bg-surface-low px-3 py-3 ring-1 ring-outline-variant/50">
+            <p className="text-[13px] font-medium text-on-surface">Bill chuyển khoản</p>
+            <div className="mt-2 flex items-center gap-3">
+              <label className="inline-flex h-9 cursor-pointer items-center rounded-lg bg-surface-lowest px-3 text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60">
+                {proofBusy ? 'Đang upload…' : proofFileId ? 'Đổi bill' : 'Gắn ảnh bill'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={proofBusy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null
+                    e.target.value = ''
+                    void onPickProof(f)
+                  }}
+                />
+              </label>
+              {proofFileId ? (
+                <span className="text-[11px] font-medium text-success">Đã gắn</span>
+              ) : (
+                <span className="text-[11px] text-on-surface-variant">Tuỳ chọn</span>
+              )}
+            </div>
+            {proofPreview ? (
+              <img
+                src={proofPreview}
+                alt="Bill CK"
+                className="mt-2 max-h-28 rounded-lg object-cover ring-1 ring-outline-variant/50"
+              />
+            ) : null}
+          </div>
+        ) : null}
+
+        {error ? (
+          <p className="mt-3 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function CopyBtn({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="h-10 rounded-xl bg-surface-high text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60 disabled:opacity-40"
+    >
+      {label}
+    </button>
+  )
+}

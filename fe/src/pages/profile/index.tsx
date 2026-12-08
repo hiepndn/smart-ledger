@@ -1,0 +1,550 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useOutletContext } from 'react-router-dom'
+
+import type { AppShellContext } from '@/app/layouts/shell-context'
+import {
+  changePassword,
+  fetchMe,
+  resendVerification,
+  updateProfile,
+  uploadPersonalQR,
+} from '@/features/auth/api/session'
+import { UserChip } from '@/features/auth/components/UserChip'
+import {
+  debtReminderOptions,
+  disableWebPush,
+  enableWebPush,
+} from '@/features/notifications'
+import { ApiError } from '@/shared/api/client'
+import { VIET_BANKS } from '@/shared/lib/banks'
+import { parseBankQrFromFile } from '@/shared/lib/parse-bank-qr'
+import { BackLink } from '@/shared/ui/BackLink'
+import { Button } from '@/shared/ui/Button'
+import { SelectField } from '@/shared/ui/SelectField'
+import { TextField } from '@/shared/ui/TextField'
+import { initials } from '@/shared/lib/initials'
+import { routes } from '@/shared/config/routes'
+
+export function ProfilePage() {
+  const { me, setMe, unreadCount, signOut } = useOutletContext<AppShellContext>()
+  const [name, setName] = useState(me.name)
+  const [bankBin, setBankBin] = useState(me.bankBin ?? '')
+  const [accountNo, setAccountNo] = useState(me.accountNo ?? '')
+  const [accountName, setAccountName] = useState(me.accountName ?? '')
+  const [reminderHours, setReminderHours] = useState(me.debtReminderIntervalHours ?? 0)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [bankOpen, setBankOpen] = useState(false)
+  const [reminderOpen, setReminderOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const canChangePassword = me.hasPassword !== false
+  const mountedRef = useRef(true)
+  const reminderOpRef = useRef(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      reminderOpRef.current += 1
+    }
+  }, [])
+
+  function ifMounted(fn: () => void) {
+    if (mountedRef.current) fn()
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    fetchMe()
+      .then((next) => {
+        if (cancelled || !mountedRef.current) {
+          setMe(next)
+          return
+        }
+        setMe(next)
+        setName(next.name)
+        setBankBin(next.bankBin ?? '')
+        setAccountNo(next.accountNo ?? '')
+        setAccountName(next.accountName ?? '')
+        setReminderHours(next.debtReminderIntervalHours ?? 0)
+      })
+      .catch(() => {
+        // giữ me hiện tại
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [setMe])
+
+  async function onSaveName(event: FormEvent) {
+    event.preventDefault()
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      const next = await updateProfile({ name })
+      setMe(next)
+      ifMounted(() => setOk('Đã lưu tên hiển thị.'))
+    } catch (err) {
+      ifMounted(() => setError(err instanceof ApiError ? err.message : 'Không lưu được.'))
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
+  async function onSaveReminder(hours: number) {
+    const op = ++reminderOpRef.current
+    setReminderHours(hours)
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      const next = await updateProfile({
+        name: me.name,
+        debtReminderIntervalHours: hours,
+      })
+      // Shell context vẫn cập nhật dù đã rời màn.
+      setMe(next)
+      if (op !== reminderOpRef.current || !mountedRef.current) return
+
+      if (hours === 0) {
+        setOk('Đã tắt nhắc nợ.')
+        return
+      }
+
+      const cycle = hours === 24 ? 'ngày' : hours === 72 ? '3 ngày' : 'tuần'
+      try {
+        await enableWebPush()
+        if (op !== reminderOpRef.current || !mountedRef.current) return
+        setOk(`Đã bật nhắc nợ mỗi ${cycle} và thông báo đẩy trên máy này.`)
+      } catch (pushErr) {
+        if (op !== reminderOpRef.current || !mountedRef.current) return
+        setOk(`Đã bật nhắc nợ mỗi ${cycle}.`)
+        setError(
+          pushErr instanceof Error
+            ? `${pushErr.message}. Cho phép thông báo để nhận nhắc khi tắt app.`
+            : 'Chưa bật được thông báo đẩy — cho phép quyền để nhận nhắc khi tắt app.',
+        )
+      }
+    } catch (err) {
+      if (op !== reminderOpRef.current) return
+      ifMounted(() => {
+        setReminderHours(me.debtReminderIntervalHours ?? 0)
+        setError(err instanceof ApiError ? err.message : 'Không lưu được chu kỳ nhắc nợ.')
+      })
+    } finally {
+      if (op === reminderOpRef.current) ifMounted(() => setBusy(false))
+    }
+  }
+
+  async function onDisablePush() {
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      const msg = await disableWebPush()
+      ifMounted(() => setOk(msg))
+    } catch (err) {
+      ifMounted(() =>
+        setError(err instanceof Error ? err.message : 'Không tắt được thông báo đẩy.'),
+      )
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
+  async function onChangePassword(event: FormEvent) {
+    event.preventDefault()
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+    })
+    if (newPassword !== confirmPassword) {
+      ifMounted(() => setError('Mật khẩu mới không khớp.'))
+      return
+    }
+    ifMounted(() => setBusy(true))
+    try {
+      await changePassword({ currentPassword, newPassword })
+      ifMounted(() => {
+        setCurrentPassword('')
+        setNewPassword('')
+        setConfirmPassword('')
+        setOk('Đã đổi mật khẩu.')
+      })
+    } catch (err) {
+      ifMounted(() =>
+        setError(err instanceof ApiError ? err.message : 'Không đổi được mật khẩu.'),
+      )
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
+  async function onSaveBank(event: FormEvent) {
+    event.preventDefault()
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      const next = await updateProfile({
+        name: me.name,
+        bankBin: bankBin.trim() || null,
+        accountNo: accountNo.trim() || null,
+        accountName: accountName.trim() || null,
+      })
+      setMe(next)
+      ifMounted(() => {
+        setOk('Đã lưu thông tin nhận tiền — nhóm sẽ dùng để tạo VietQR động.')
+        if (next.bankBin && next.accountNo) setBankOpen(false)
+      })
+    } catch (err) {
+      ifMounted(() =>
+        setError(err instanceof ApiError ? err.message : 'Không lưu được thông tin ngân hàng.'),
+      )
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
+  async function onUploadQR(file: File | null) {
+    if (!file) return
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      let parsedNote = ''
+      try {
+        const parsed = await parseBankQrFromFile(file)
+        if (parsed) {
+          ifMounted(() => {
+            setBankBin(parsed.bankBin)
+            setAccountNo(parsed.accountNo)
+          })
+          const next = await updateProfile({
+            name: me.name,
+            bankBin: parsed.bankBin,
+            accountNo: parsed.accountNo,
+            accountName: accountName.trim() || me.accountName,
+          })
+          setMe(next)
+          parsedNote = ' Đã đọc BIN + STK từ ảnh QR.'
+          ifMounted(() => setBankOpen(false))
+        }
+      } catch {
+        // ignore parse failures — still upload image
+      }
+      const next = await uploadPersonalQR(file)
+      setMe(next)
+      ifMounted(() =>
+        setOk(`Đã cập nhật QR.${parsedNote} Nhóm sẽ dùng ảnh này làm fallback.`),
+      )
+    } catch (err) {
+      ifMounted(() =>
+        setError(err instanceof ApiError ? err.message : 'Không tải được QR.'),
+      )
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
+  async function onResendVerification() {
+    ifMounted(() => {
+      setError(null)
+      setOk(null)
+      setBusy(true)
+    })
+    try {
+      const res = await resendVerification()
+      ifMounted(() => setOk(`${res.message} (dev: xem link trong log API)`))
+    } catch (err) {
+      ifMounted(() =>
+        setError(err instanceof ApiError ? err.message : 'Không gửi được email xác thực.'),
+      )
+    } finally {
+      ifMounted(() => setBusy(false))
+    }
+  }
+
+  const bankSummary =
+    bankBin && accountNo
+      ? `${VIET_BANKS.find((b) => b.bin === bankBin)?.name ?? bankBin} · ${accountNo}`
+      : 'Chưa có BIN/STK — mở để sửa hoặc upload QR ở trên'
+
+  const reminderSummary =
+    reminderHours === 0
+      ? 'Đang tắt'
+      : `Mỗi ${reminderHours === 24 ? 'ngày' : reminderHours === 72 ? '3 ngày' : 'tuần'}`
+
+  return (
+    <div className="mx-auto w-full max-w-[720px] px-4 py-4 min-[900px]:px-6 min-[900px]:py-8">
+      <header className="flex items-center justify-between gap-3">
+        <BackLink to={routes.home}>Nhóm của bạn</BackLink>
+        <span className="min-[900px]:hidden">
+          <UserChip me={me} unreadCount={unreadCount} />
+        </span>
+      </header>
+
+      <h1 className="mt-5 font-display text-2xl font-bold tracking-[-0.2px] text-on-surface min-[900px]:mt-6 min-[900px]:text-[34px] min-[900px]:leading-10">
+        Tài khoản cá nhân
+      </h1>
+      <p className="mt-1 text-sm text-on-surface-variant">
+        Chỉ cần QR nhận tiền — tải một lần, mọi nhóm tự lấy.
+      </p>
+
+      <section className="mt-6 flex items-center gap-4 rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70">
+        <span className="flex size-14 items-center justify-center rounded-full bg-surface-variant font-display text-lg font-bold text-primary">
+          {initials(me.name)}
+        </span>
+        <div className="min-w-0">
+          <p className="font-display text-lg font-semibold text-on-surface">{me.name}</p>
+          <p className="truncate text-sm text-on-surface-variant">@{me.username}</p>
+          <p className="truncate text-sm text-on-surface-variant">{me.email}</p>
+        </div>
+      </section>
+
+      {!me.emailVerified ? (
+        <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning-container/60 px-4 py-3 ring-1 ring-outline-variant/50">
+          <p className="text-sm text-on-warning-container">
+            Email chưa xác thực. Kiểm tra hộp thư hoặc gửi lại link.
+          </p>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void onResendVerification()}>
+            Gửi lại email
+          </Button>
+        </section>
+      ) : null}
+
+      {error ? (
+        <p className="mt-4 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">{error}</p>
+      ) : null}
+      {ok ? (
+        <p className="mt-4 rounded-lg bg-success-container px-3 py-2 text-xs text-on-success-container">{ok}</p>
+      ) : null}
+
+      <form
+        onSubmit={(e) => void onSaveName(e)}
+        className="mt-6 space-y-4 rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70 sm:p-5"
+      >
+        <h2 className="font-display text-base font-semibold text-on-surface">Tên hiển thị</h2>
+        <TextField label="Họ tên" value={name} onChange={(e) => setName(e.target.value)} />
+        <Button type="submit" variant="outline" disabled={busy}>
+          Lưu tên
+        </Button>
+      </form>
+
+      <section className="mt-4 space-y-3 rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70 sm:p-5">
+        <h2 className="font-display text-base font-semibold text-on-surface">QR nhận tiền (ảnh)</h2>
+        <p className="text-xs text-on-surface-variant">
+          Upload ảnh QR app ngân hàng. Hệ thống sẽ thử đọc BIN/STK từ ảnh.
+        </p>
+        {me.qrUrl ? (
+          <img
+            src={me.qrUrl}
+            alt="QR nhận tiền"
+            className="mx-auto h-44 w-44 rounded-xl bg-white object-contain p-2 ring-1 ring-outline-variant/60"
+          />
+        ) : (
+          <p className="rounded-xl bg-surface-low px-3 py-6 text-center text-sm text-on-surface-variant">
+            Chưa có QR — tải ảnh từ app ngân hàng lên.
+          </p>
+        )}
+        <label className="inline-flex cursor-pointer">
+          <span className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">
+            {me.qrUrl ? 'Đổi ảnh QR' : 'Tải ảnh QR lên'}
+          </span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => void onUploadQR(e.target.files?.[0] ?? null)}
+          />
+        </label>
+      </section>
+
+      <CollapsibleCard
+        className="mt-4"
+        title="Thông tin nhận tiền"
+        summary={bankSummary}
+        open={bankOpen}
+        onToggle={() => setBankOpen((v) => !v)}
+      >
+        <form onSubmit={(e) => void onSaveBank(e)} className="space-y-3">
+          <p className="text-xs text-on-surface-variant">
+            Dự phòng khi đọc QR lỗi. Có BIN + STK thì nhóm tạo được VietQR động kèm số tiền.
+          </p>
+          <SelectField
+            label="Ngân hàng"
+            value={bankBin}
+            onChange={setBankBin}
+            disabled={busy}
+            searchable
+            searchPlaceholder="Tìm theo tên hoặc BIN"
+            placeholder="Chọn ngân hàng"
+            options={[
+              { value: '', label: 'Chọn ngân hàng' },
+              ...VIET_BANKS.map((b) => ({
+                value: b.bin,
+                label: `${b.name} · ${b.short} (${b.bin})`,
+              })),
+            ]}
+          />
+          <TextField
+            label="Số tài khoản"
+            value={accountNo}
+            onChange={(e) => setAccountNo(e.target.value)}
+            autoComplete="off"
+          />
+          <TextField
+            label="Tên chủ tài khoản"
+            value={accountName}
+            onChange={(e) => setAccountName(e.target.value)}
+            autoComplete="name"
+          />
+          <Button type="submit" variant="outline" disabled={busy}>
+            Lưu thông tin nhận tiền
+          </Button>
+        </form>
+      </CollapsibleCard>
+
+      <CollapsibleCard
+        className="mt-4"
+        title="Nhắc nợ"
+        summary={reminderSummary}
+        open={reminderOpen}
+        onToggle={() => setReminderOpen((v) => !v)}
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-on-surface-variant">
+            Chọn chu kỳ nhắc các khoản bạn còn phải trả. Đổi sang bật sẽ xin quyền thông báo đẩy để nhận khi tắt app.
+          </p>
+          <SelectField
+            label="Chu kỳ nhắc"
+            value={String(reminderHours)}
+            disabled={busy}
+            onChange={(v) => void onSaveReminder(Number(v))}
+            options={debtReminderOptions.map((opt) => ({
+              value: String(opt.value),
+              label: opt.label,
+            }))}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void onDisablePush()}
+            className="text-xs font-medium text-on-surface-variant underline-offset-2 hover:text-primary hover:underline disabled:opacity-50"
+          >
+            Tắt thông báo đẩy trên máy này
+          </button>
+        </div>
+      </CollapsibleCard>
+
+      {canChangePassword ? (
+        <CollapsibleCard
+          className="mt-4"
+          title="Đổi mật khẩu"
+          summary="Mở để đổi mật khẩu"
+          open={passwordOpen}
+          onToggle={() => setPasswordOpen((v) => !v)}
+        >
+          <form onSubmit={(e) => void onChangePassword(e)} className="space-y-4">
+            <TextField
+              label="Mật khẩu hiện tại"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+            <TextField
+              label="Mật khẩu mới"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+            <TextField
+              label="Nhập lại mật khẩu mới"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+            <Button type="submit" variant="outline" disabled={busy}>
+              Đổi mật khẩu
+            </Button>
+          </form>
+        </CollapsibleCard>
+      ) : (
+        <p className="mt-4 text-sm text-on-surface-variant">
+          Tài khoản đăng nhập bằng Google — không đổi mật khẩu tại đây.
+        </p>
+      )}
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        {me.isAdmin ? (
+          <Button variant="outline" to={routes.admin}>
+            Quản trị hệ thống
+          </Button>
+        ) : null}
+        <Button type="button" variant="outline" onClick={() => void signOut()}>
+          Đăng xuất
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function CollapsibleCard({
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
+  className = '',
+}: {
+  title: string
+  summary: string
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section className={`rounded-2xl bg-surface-lowest ring-1 ring-outline-variant/70 ${className}`}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-start justify-between gap-3 px-4 py-4 text-left sm:px-5"
+      >
+        <span className="min-w-0">
+          <span className="block font-display text-base font-semibold text-on-surface">{title}</span>
+          <span className="mt-0.5 block truncate text-xs text-on-surface-variant">{summary}</span>
+        </span>
+        <span
+          className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </span>
+      </button>
+      {open ? <div className="border-t border-outline-variant/50 px-4 pb-4 pt-3 sm:px-5 sm:pb-5">{children}</div> : null}
+    </section>
+  )
+}
