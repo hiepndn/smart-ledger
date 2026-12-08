@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 
-import { enableWebPush, syncWebPush } from '@/features/notifications/lib/push'
-
-const DISMISS_KEY = 'chial.push.prompt.dismissed'
+import {
+  dismissPushPrompt,
+  enableWebPush,
+  isPushEnabledOnThisDevice,
+  isPushPromptDismissed,
+  syncWebPush,
+} from '@/features/notifications/lib/push'
 
 export function PushPrompt() {
   const [show, setShow] = useState(false)
@@ -10,16 +14,12 @@ export function PushPrompt() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    if (isPushEnabledOnThisDevice() || isPushPromptDismissed()) return
     let cancelled = false
     void syncWebPush().then((status) => {
       if (cancelled) return
       if (status === 'on' || status === 'denied' || status === 'unsupported') return
-      try {
-        if (status === 'prompt' && localStorage.getItem(DISMISS_KEY) === '1') return
-      } catch {
-        // ignore
-      }
-      if (status === 'need-pwa' || status === 'prompt') setShow(true)
+      setShow(true)
     })
     return () => {
       cancelled = true
@@ -37,7 +37,7 @@ export function PushPrompt() {
         <p className="min-w-0 flex-1">
           <span className="font-display font-semibold">Bật thông báo hệ thống</span>
           <span className="mt-0.5 block text-xs text-on-surface-variant">
-            {error ?? 'Hiện banner như Zalo/Messenger khi có tin mới — kể cả đang mở app.'}
+            {error ?? 'Hiện banner khi có tin mới, kể cả khi đã tắt app.'}
           </span>
         </p>
         <button
@@ -61,11 +61,7 @@ export function PushPrompt() {
           type="button"
           className="shrink-0 text-xs font-medium text-on-surface-variant"
           onClick={() => {
-            try {
-              localStorage.setItem(DISMISS_KEY, '1')
-            } catch {
-              // ignore
-            }
+            dismissPushPrompt()
             setShow(false)
           }}
         >

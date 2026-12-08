@@ -104,9 +104,9 @@ export function AppShellLayout() {
   useNotificationEvents(Boolean(me))
 
   useEffect(() => {
-    if (!me) return
+    if (!me?.id) return
     void syncWebPush()
-  }, [me])
+  }, [me?.id])
 
   async function signOut() {
     try {

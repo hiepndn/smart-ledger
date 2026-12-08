@@ -1,5 +1,8 @@
 import { fetchVapidPublicKey, subscribePush, unsubscribePush } from '../api/notifications'
 
+const ENABLED_KEY = 'chial.push.enabled'
+const DISMISS_KEY = 'chial.push.prompt.dismissed'
+
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
@@ -19,23 +22,86 @@ function isIos() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent)
 }
 
+function readFlag(key: string) {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeFlag(key: string, on: boolean) {
+  try {
+    if (on) localStorage.setItem(key, '1')
+    else localStorage.removeItem(key)
+  } catch {
+    // private mode
+  }
+}
+
+export function isPushEnabledOnThisDevice() {
+  return readFlag(ENABLED_KEY)
+}
+
+export function isPushPromptDismissed() {
+  return readFlag(DISMISS_KEY)
+}
+
+export function dismissPushPrompt() {
+  writeFlag(DISMISS_KEY, true)
+}
+
 export type PushStatus = 'on' | 'prompt' | 'denied' | 'need-pwa' | 'unsupported'
 
-/** Subscribe if permission already granted; otherwise say whether we should ask. */
+async function registerSubscription() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    throw new Error('Trình duyệt không hỗ trợ thông báo đẩy')
+  }
+  if (isIos() && !isStandalonePwa()) {
+    throw new Error('Thêm ChiaLẹ ra Màn hình chính rồi bật thông báo trong app')
+  }
+  const { publicKey } = await fetchVapidPublicKey()
+  if (!publicKey) {
+    throw new Error('Chưa cấu hình VAPID trên máy chủ')
+  }
+  const reg = await navigator.serviceWorker.ready
+  const sub =
+    (await reg.pushManager.getSubscription()) ??
+    (await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
+    }))
+  const json = sub.toJSON()
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+    throw new Error('Không lấy được khóa đăng ký push')
+  }
+  await subscribePush({
+    endpoint: json.endpoint,
+    p256dh: json.keys.p256dh,
+    auth: json.keys.auth,
+  })
+  writeFlag(ENABLED_KEY, true)
+  writeFlag(DISMISS_KEY, true)
+}
+
+/** Quiet: keep existing subscription, never show the test banner. */
 export async function syncWebPush(): Promise<PushStatus> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     return 'unsupported'
   }
-  if (isIos() && !isStandalonePwa()) return 'need-pwa'
+  if (isIos() && !isStandalonePwa()) {
+    return isPushEnabledOnThisDevice() ? 'on' : 'need-pwa'
+  }
   if (Notification.permission === 'denied') return 'denied'
   if (Notification.permission === 'granted') {
     try {
-      await enableWebPush()
+      await registerSubscription()
       return 'on'
     } catch {
-      return 'prompt'
+      return isPushEnabledOnThisDevice() ? 'on' : 'prompt'
     }
   }
+  if (isPushEnabledOnThisDevice() || isPushPromptDismissed()) return 'on'
   return 'prompt'
 }
 
@@ -56,10 +122,8 @@ async function showLocalBanner(body: string) {
   }
 }
 
+/** User tapped “Bật” — subscribe once and show a single confirmation banner. */
 export async function enableWebPush(): Promise<string> {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    throw new Error('Trình duyệt không hỗ trợ thông báo đẩy')
-  }
   if (isIos() && !isStandalonePwa()) {
     throw new Error('Thêm ChiaLẹ ra Màn hình chính rồi bật thông báo trong app')
   }
@@ -67,26 +131,7 @@ export async function enableWebPush(): Promise<string> {
   if (permission !== 'granted') {
     throw new Error('Bạn đã từ chối quyền thông báo')
   }
-  const { publicKey } = await fetchVapidPublicKey()
-  if (!publicKey) {
-    throw new Error('Chưa cấu hình VAPID trên máy chủ')
-  }
-  const reg = await navigator.serviceWorker.ready
-  const existing = await reg.pushManager.getSubscription()
-  if (existing) await existing.unsubscribe().catch(() => {})
-  const sub = await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(publicKey),
-  })
-  const json = sub.toJSON()
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
-    throw new Error('Không lấy được khóa đăng ký push')
-  }
-  await subscribePush({
-    endpoint: json.endpoint,
-    p256dh: json.keys.p256dh,
-    auth: json.keys.auth,
-  })
+  await registerSubscription()
   await showLocalBanner('Thông báo hệ thống đã bật. Khi có tin mới sẽ hiện như thế này.')
   return 'Đã bật thông báo đẩy trên thiết bị này'
 }
@@ -97,8 +142,10 @@ export async function disableWebPush(): Promise<string> {
   }
   const reg = await navigator.serviceWorker.ready
   const sub = await reg.pushManager.getSubscription()
-  if (!sub) return 'Chưa bật thông báo đẩy'
-  await unsubscribePush(sub.endpoint)
-  await sub.unsubscribe()
+  if (sub) {
+    await unsubscribePush(sub.endpoint).catch(() => {})
+    await sub.unsubscribe()
+  }
+  writeFlag(ENABLED_KEY, false)
   return 'Đã tắt thông báo đẩy'
 }
