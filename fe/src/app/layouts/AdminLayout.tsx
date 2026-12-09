@@ -131,9 +131,18 @@ export function AdminLayout() {
               <span className="block truncate text-[11px] text-on-surface-variant">{me.email}</span>
             </span>
           </Link>
-          <Link to={routes.home} className="mt-2 block px-1 text-[11px] font-medium text-primary hover:underline">
-            Về app người dùng
-          </Link>
+          <div className="mt-2 flex items-center justify-between gap-2 px-1">
+            <Link to={routes.home} className="text-[11px] font-medium text-primary hover:underline">
+              Về app người dùng
+            </Link>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="text-[11px] font-semibold text-on-surface-variant hover:text-error"
+            >
+              Đăng xuất
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -141,7 +150,16 @@ export function AdminLayout() {
         <header className="sticky top-0 z-20 border-b border-outline-variant/50 bg-background px-4 py-3 min-[900px]:hidden">
           <div className="flex items-center justify-between gap-3">
             <BrandMark tagline="Admin" />
-            <span className="text-[11px] font-medium text-success">{onlinePct}% online</span>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="text-[11px] font-medium text-success">{onlinePct}% online</span>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="text-[12px] font-semibold text-primary"
+              >
+                Đăng xuất
+              </button>
+            </div>
           </div>
           <label className="relative mt-3 block">
             <span className="sr-only">Tìm tên, email, mã nhóm</span>
