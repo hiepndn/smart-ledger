@@ -121,6 +121,7 @@ type CreateExpenseRequest struct {
 	ParticipantMemberIDs []string         `json:"participantMemberIds"`
 	Percents             map[string]int   `json:"percents"`
 	ExactAmounts         map[string]int64 `json:"exactAmounts"`
+	Shares               map[string]int   `json:"shares"`
 	ReceiptFileID        *string          `json:"receiptFileId"`
 }
 

@@ -5,24 +5,40 @@
 ```bash
 cp .env.example .env.local
 # Điền DATABASE_* + S3_* từ Supabase
-make migrate-apply   # lần đầu / sau khi có file migration mới
+```
+
+**Có `make` + Atlas CLI** (Linux/macOS thường có):
+
+```bash
+make migrate-apply
 make run
+```
+
+**Không có `make`** (Windows / chỉ Go):
+
+```bash
+go run ./cmd/migrate
+go run ./cmd/api
 ```
 
 Load: `.env` → `.env.local` (wins) → process env.
 
 Runtime dùng Transaction pooler (`:6543`). GORM bật simple protocol — không prepared statement cache (tránh `SQLSTATE 42P05` với PgBouncer).
 
-## Migrations (Atlas only)
+## Migrations
 
 Không dùng AutoMigrate. Đổi schema:
 
 1. Sửa GORM model trong `internal/repository/postgres/model/` (và `db/schema/extra.sql` nếu cần index/FK đặc biệt).
-2. `make migrate-diff name=add_xxx` — cần **Docker** + Atlas CLI (`brew install ariga/tap/atlas`).
+2. Sinh file migration (cần **Docker** + Atlas CLI): `make migrate-diff name=add_xxx`
 3. Review SQL trong `db/migrations/`, commit.
-4. `make migrate-apply` — dùng `DATABASE_DIRECT_URL`.
+4. Apply lên DB (`DATABASE_DIRECT_URL` ưu tiên hơn `DATABASE_URL`):
+   - Có make/Atlas: `make migrate-apply`
+   - Chỉ Go: `go run ./cmd/migrate`
    - Máy IPv4-only: đặt Session pooler (`…pooler.supabase.com:5432`), không dùng `db.*.supabase.co` nếu DNS fail.
    - Lần đầu trên DB đã từng AutoMigrate: reset schema `public` rồi apply (dữ liệu trống thì an toàn).
+
+**Production:** build/deploy binary API chưa chạy migrate giúp bạn. Trước (hoặc cùng) lúc deploy code mới, apply migration lên DB production bằng một trong hai lệnh trên (trỏ `DATABASE_DIRECT_URL` production).
 
 ## Google login (local)
 

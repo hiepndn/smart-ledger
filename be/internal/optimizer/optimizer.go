@@ -456,6 +456,59 @@ func SplitEqual(amount domain.Money, memberIDs []string) map[string]domain.Money
 	return out
 }
 
+// SplitByWeights distributes amount by integer weights (shares) using largest remainder.
+// memberIDs order is preserved for remainder ties. weights[id] must be > 0 for each id.
+func SplitByWeights(amount domain.Money, memberIDs []string, weights map[string]int) map[string]domain.Money {
+	n := len(memberIDs)
+	out := make(map[string]domain.Money, n)
+	if n == 0 {
+		return out
+	}
+	var totalW int64
+	for _, id := range memberIDs {
+		w := weights[id]
+		if w < 0 {
+			w = 0
+		}
+		totalW += int64(w)
+	}
+	if totalW == 0 {
+		return SplitEqual(amount, memberIDs)
+	}
+
+	type remItem struct {
+		id   string
+		frac int64
+		idx  int
+	}
+	rems := make([]remItem, 0, n)
+	var allocated int64
+	raw := amount.Int64()
+	for i, id := range memberIDs {
+		w := int64(weights[id])
+		if w < 0 {
+			w = 0
+		}
+		prod := raw * w
+		base := prod / totalW
+		out[id] = domain.Money(base)
+		allocated += base
+		rems = append(rems, remItem{id: id, frac: prod % totalW, idx: i})
+	}
+	leftover := raw - allocated
+	sort.SliceStable(rems, func(i, j int) bool {
+		if rems[i].frac == rems[j].frac {
+			return rems[i].idx < rems[j].idx
+		}
+		return rems[i].frac > rems[j].frac
+	})
+	for i := int64(0); i < leftover && int(i) < len(rems); i++ {
+		id := rems[i].id
+		out[id] = domain.Money(out[id].Int64() + 1)
+	}
+	return out
+}
+
 // ApplyFloorRounding floors each share to roundingUnit and dumps leftover onto dumpOn (usually the payer).
 func ApplyFloorRounding(shares map[string]domain.Money, roundingUnit int, dumpOn string) {
 	if roundingUnit <= 1 || len(shares) == 0 {

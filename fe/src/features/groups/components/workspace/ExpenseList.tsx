@@ -99,14 +99,20 @@ export function ExpenseList({
           const missing = members.filter((m) => !splitIds.has(m.id)).length
           const canResplitAll =
             !locked && !carryOver && e.splitType === 'EQUAL' && missing > 0
+          const shareUnits =
+            e.splitType === 'SHARES'
+              ? e.splits.reduce((sum, sp) => sum + (sp.shareValue ?? 1), 0)
+              : 0
           const splitLabel =
             e.splitType === 'EQUAL'
               ? `Chia đều ${splitCount}/${members.length} người`
-              : e.splitType === 'PERCENT'
-                ? `Theo % · ${splitCount} người`
-                : e.splitType === 'EXACT'
-                  ? `Theo giá · ${splitCount} người`
-                  : 'Gộp nợ sót'
+              : e.splitType === 'SHARES'
+                ? `Theo suất · ${shareUnits} suất · ${splitCount} người`
+                : e.splitType === 'PERCENT'
+                  ? `Theo % · ${splitCount} người`
+                  : e.splitType === 'EXACT'
+                    ? `Theo giá · ${splitCount} người`
+                    : 'Gộp nợ sót'
           return (
             <li key={e.id} className="py-3">
               <div className="flex items-start gap-2">

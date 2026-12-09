@@ -139,6 +139,7 @@ func expenseInputFromReq(req dto.CreateExpenseRequest) session.AddExpenseInput {
 		ParticipantMemberIDs: req.ParticipantMemberIDs,
 		Percents:             req.Percents,
 		ExactAmounts:         req.ExactAmounts,
+		Shares:               req.Shares,
 		ReceiptFileID:        req.ReceiptFileID,
 	}
 }

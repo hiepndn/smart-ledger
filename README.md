@@ -41,8 +41,8 @@ docker compose up -d
 cd be
 cp .env.example .env.local
 # edit .env.local: S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET
-make migrate
-make run
+# Có make:        make migrate && make run
+# Không có make:  go run ./cmd/migrate && go run ./cmd/api
 
 # 3) Frontend
 cd fe
@@ -61,9 +61,9 @@ Khi storage cấu hình đúng, log API có dòng `storage ready`.
 
 ## Scripts
 
-| Việc | Lệnh |
-|------|------|
-| Postgres local | `docker compose up -d` |
-| API | `cd be && make run` |
-| Migrate | `cd be && make migrate` |
-| Web | `cd fe && pnpm dev` |
+| Việc | Có `make` | Chỉ Go |
+|------|-----------|--------|
+| Postgres local | `docker compose up -d` | giống |
+| Migrate | `cd be && make migrate` | `cd be && go run ./cmd/migrate` |
+| API | `cd be && make run` | `cd be && go run ./cmd/api` |
+| Web | `cd fe && pnpm dev` | giống |

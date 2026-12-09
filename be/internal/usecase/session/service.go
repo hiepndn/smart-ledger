@@ -219,6 +219,7 @@ type AddExpenseInput struct {
 	ParticipantMemberIDs []string
 	Percents             map[string]int
 	ExactAmounts         map[string]int64
+	Shares               map[string]int
 	ReceiptFileID        *string
 }
 
@@ -259,7 +260,7 @@ func (s *Service) validateExpenseInput(ctx context.Context, groupID string, in A
 	if splitType == domain.SplitTypeCarryOver {
 		return "", "", nil, domain.NewError(domain.ErrValidation, "Không tạo khoản CARRY_OVER thủ công — dùng gộp nợ sót")
 	}
-	shares, err = computeShares(in.Amount, splitType, in.ParticipantMemberIDs, in.Percents, in.ExactAmounts)
+	shares, err = computeShares(in.Amount, splitType, in.ParticipantMemberIDs, in.Percents, in.ExactAmounts, in.Shares)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -308,13 +309,19 @@ func (s *Service) resolveProofFile(ctx context.Context, groupID string, fileID *
 	return &id, nil
 }
 
-func buildSplits(expenseID string, splitType domain.SplitType, participantIDs []string, percents map[string]int, shares map[string]domain.Money, newID func() string) []domain.ExpenseSplit {
+func buildSplits(expenseID string, splitType domain.SplitType, participantIDs []string, percents map[string]int, shareWeights map[string]int, shares map[string]domain.Money, newID func() string) []domain.ExpenseSplit {
 	out := make([]domain.ExpenseSplit, 0, len(participantIDs))
 	for _, id := range participantIDs {
 		var sv *domain.BasisPoints
-		if splitType == domain.SplitTypePercent {
+		switch splitType {
+		case domain.SplitTypePercent:
 			if p, ok := percents[id]; ok {
 				v := domain.BasisPoints(p * 100)
+				sv = &v
+			}
+		case domain.SplitTypeShares:
+			if w, ok := shareWeights[id]; ok {
+				v := domain.BasisPoints(w)
 				sv = &v
 			}
 		}
@@ -370,7 +377,7 @@ func (s *Service) AddExpense(ctx context.Context, actorID, groupID, sessionID st
 		ReceiptFileID:  receiptID,
 		CreatedAt:      now,
 		UpdatedAt:      now,
-		Splits:         buildSplits(expID, splitType, in.ParticipantMemberIDs, in.Percents, shares, s.ids.New),
+		Splits:         buildSplits(expID, splitType, in.ParticipantMemberIDs, in.Percents, in.Shares, shares, s.ids.New),
 	}
 
 	err = s.tx.WithTx(ctx, func(ctx context.Context) error {
@@ -444,7 +451,7 @@ func (s *Service) UpdateExpense(ctx context.Context, actorID, groupID, sessionID
 	exp.SplitType = splitType
 	exp.ReceiptFileID = receiptID
 	exp.UpdatedAt = now
-	exp.Splits = buildSplits(exp.ID, splitType, in.ParticipantMemberIDs, in.Percents, shares, s.ids.New)
+	exp.Splits = buildSplits(exp.ID, splitType, in.ParticipantMemberIDs, in.Percents, in.Shares, shares, s.ids.New)
 
 	err = s.tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := s.expenses.UpdateWithSplits(ctx, exp); err != nil {
@@ -1108,6 +1115,7 @@ func computeShares(
 	ids []string,
 	percents map[string]int,
 	exact map[string]int64,
+	shareWeights map[string]int,
 ) (map[string]domain.Money, error) {
 	switch splitType {
 	case domain.SplitTypeEqual, "":
@@ -1151,6 +1159,21 @@ func computeShares(
 			return nil, domain.NewError(domain.ErrValidation, "Tổng giá cụ thể phải bằng số tiền khoản chia")
 		}
 		return out, nil
+	case domain.SplitTypeShares:
+		weights := make(map[string]int, len(ids))
+		var total int
+		for _, id := range ids {
+			w := shareWeights[id]
+			if w < 1 {
+				return nil, domain.NewError(domain.ErrValidation, "Mỗi người phải có ít nhất 1 suất")
+			}
+			weights[id] = w
+			total += w
+		}
+		if total < 1 {
+			return nil, domain.NewError(domain.ErrValidation, "Tổng suất phải lớn hơn 0")
+		}
+		return optimizer.SplitByWeights(domain.Money(amount), ids, weights), nil
 	default:
 		return nil, domain.NewError(domain.ErrValidation, "Cách chia không hợp lệ")
 	}

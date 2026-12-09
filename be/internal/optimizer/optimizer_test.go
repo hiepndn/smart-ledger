@@ -17,6 +17,27 @@ func TestSplitEqualRemainder(t *testing.T) {
 	}
 }
 
+func TestSplitByWeightsSevenShares(t *testing.T) {
+	ids := []string{"a", "b", "c", "d", "e", "f"}
+	weights := map[string]int{"a": 1, "b": 1, "c": 1, "d": 1, "e": 1, "f": 2}
+	got := SplitByWeights(domain.Money(350_000), ids, weights)
+	var sum domain.Money
+	for _, id := range ids {
+		sum += got[id]
+	}
+	if sum != 350_000 {
+		t.Fatalf("sum %d got %v", sum, got)
+	}
+	if got["f"] != 100_000 {
+		t.Fatalf("double share want 100000 got %d (%v)", got["f"], got)
+	}
+	for _, id := range []string{"a", "b", "c", "d", "e"} {
+		if got[id] != 50_000 {
+			t.Fatalf("%s want 50000 got %d", id, got[id])
+		}
+	}
+}
+
 func TestApplyFloorRounding(t *testing.T) {
 	shares := SplitEqual(domain.Money(1000), []string{"a", "b", "c"})
 	ApplyFloorRounding(shares, 100, "a")

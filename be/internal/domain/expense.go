@@ -8,6 +8,7 @@ const (
 	SplitTypeEqual     SplitType = "EQUAL"
 	SplitTypePercent   SplitType = "PERCENT"
 	SplitTypeExact     SplitType = "EXACT"
+	SplitTypeShares    SplitType = "SHARES"
 	SplitTypeCarryOver SplitType = "CARRY_OVER"
 )
 
@@ -29,6 +30,6 @@ type ExpenseSplit struct {
 	ID         string
 	ExpenseID  string
 	MemberID   string
-	ShareValue *BasisPoints // % as basis points, or exact display value metadata
+	ShareValue *BasisPoints // PERCENT: basis points; SHARES: integer weight (suất)
 	OwedAmount Money
 }

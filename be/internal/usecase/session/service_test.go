@@ -209,6 +209,73 @@ func (m *memAudit) Write(_ context.Context, log *domain.AuditLog) error {
 	return nil
 }
 
+func TestAddExpenseSharesSplit(t *testing.T) {
+	uid := "u1"
+	members := make([]domain.MemberProfile, 6)
+	ids := make([]string, 6)
+	for i := 0; i < 6; i++ {
+		id := string(rune('a' + i))
+		mid := "m" + id
+		ids[i] = mid
+		uidI := uid
+		if i > 0 {
+			uidI = "u" + id
+		}
+		members[i] = domain.MemberProfile{GroupMember: domain.GroupMember{ID: mid, UserID: uidI, Nickname: mid}}
+	}
+	g := memGroupGuard{
+		g:       &domain.Group{ID: "g1", RoundingUnit: 1},
+		members: members,
+	}
+	sessStore := &memSessions{byID: map[string]*domain.Session{
+		"s1": {ID: "s1", GroupID: "g1", Title: "Cầu", Status: domain.SessionStatusOpen, OptimizationMode: domain.OptimizationModeOneHub},
+	}}
+	svc := NewService(
+		g,
+		sessStore,
+		&memExpenses{bySession: map[string][]domain.Expense{}},
+		&memSettlements{bySession: map[string][]domain.Settlement{}},
+		nopTx{},
+		security.ULIDGenerator{},
+		usecase.RealClock{},
+	)
+	shareWeights := map[string]int{}
+	for _, id := range ids {
+		shareWeights[id] = 1
+	}
+	shareWeights[ids[5]] = 2
+	snap, err := svc.AddExpense(context.Background(), uid, "g1", "s1", AddExpenseInput{
+		Title:                "Sân",
+		Amount:               350_000,
+		PaidByMemberID:       ids[0],
+		SplitType:            domain.SplitTypeShares,
+		ParticipantMemberIDs: ids,
+		Shares:               shareWeights,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exp := snap.Expenses[0]
+	if exp.SplitType != domain.SplitTypeShares {
+		t.Fatalf("splitType %s", exp.SplitType)
+	}
+	byMember := map[string]domain.ExpenseSplit{}
+	for _, sp := range exp.Splits {
+		byMember[sp.MemberID] = sp
+	}
+	if byMember[ids[5]].OwedAmount.Int64() != 100_000 {
+		t.Fatalf("double share owed %d", byMember[ids[5]].OwedAmount.Int64())
+	}
+	if byMember[ids[5]].ShareValue == nil || byMember[ids[5]].ShareValue.Int32() != 2 {
+		t.Fatalf("shareValue %+v", byMember[ids[5]].ShareValue)
+	}
+	for i := 0; i < 5; i++ {
+		if byMember[ids[i]].OwedAmount.Int64() != 50_000 {
+			t.Fatalf("%s owed %d", ids[i], byMember[ids[i]].OwedAmount.Int64())
+		}
+	}
+}
+
 func TestAddExpenseEqualSplit(t *testing.T) {
 	uid := "u1"
 	payer := domain.MemberProfile{GroupMember: domain.GroupMember{ID: "m1", UserID: uid, Nickname: "Minh"}}

@@ -8,7 +8,7 @@ type Expense struct {
 	PaidByMemberID string     `gorm:"type:text;not null;index"`
 	Title          string     `gorm:"type:text;not null"`
 	Amount         int64      `gorm:"type:bigint;not null;check:amount > 0"`
-	SplitType      string     `gorm:"type:text;not null;check:split_type IN ('EQUAL','PERCENT','EXACT','CARRY_OVER')"`
+	SplitType      string     `gorm:"type:text;not null;check:split_type IN ('EQUAL','PERCENT','EXACT','SHARES','CARRY_OVER')"`
 	ReceiptFileID  *string    `gorm:"type:text"`
 	CreatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`

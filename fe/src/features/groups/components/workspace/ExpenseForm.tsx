@@ -15,11 +15,23 @@ import { SelectField } from '@/shared/ui/SelectField'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { formatDong, formatDongInput, parseVndInput } from '@/shared/lib/money'
 
-const splitOptions: { id: SplitType; label: string }[] = [
+const splitOptions: { id: Exclude<SplitType, 'CARRY_OVER'>; label: string }[] = [
   { id: 'EQUAL', label: 'Chia đều' },
+  { id: 'SHARES', label: 'Theo suất' },
   { id: 'PERCENT', label: 'Theo %' },
-  { id: 'EXACT', label: 'Theo giá tiền' },
+  { id: 'EXACT', label: 'Theo giá' },
 ]
+
+const MAX_SHARES = 20
+
+function defaultShareWeights(ids: string[], prev: Record<string, number> = {}) {
+  const next: Record<string, number> = {}
+  for (const id of ids) {
+    const w = prev[id] ?? 1
+    next[id] = Math.min(MAX_SHARES, Math.max(1, w))
+  }
+  return next
+}
 
 export function ExpenseForm({
   groupId,
@@ -50,6 +62,7 @@ export function ExpenseForm({
   const [selected, setSelected] = useState<Set<string>>(() => new Set(members.map((m) => m.id)))
   const [percents, setPercents] = useState<Record<string, string>>({})
   const [exacts, setExacts] = useState<Record<string, string>>({})
+  const [shareWeights, setShareWeights] = useState<Record<string, number>>({})
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [receiptFileId, setReceiptFileId] = useState<string | null>(null)
@@ -84,6 +97,7 @@ export function ExpenseForm({
     setSelected(new Set(ids.length ? ids : members.map((m) => m.id)))
     const nextPercents: Record<string, string> = {}
     const nextExacts: Record<string, string> = {}
+    const nextShares: Record<string, number> = {}
     for (const sp of editing.splits) {
       if (editing.splitType === 'PERCENT' && sp.shareValue != null) {
         nextPercents[sp.memberId] = String(Math.round(sp.shareValue / 100))
@@ -91,9 +105,17 @@ export function ExpenseForm({
       if (editing.splitType === 'EXACT') {
         nextExacts[sp.memberId] = formatDongInput(String(sp.owedAmount))
       }
+      if (editing.splitType === 'SHARES' && sp.shareValue != null) {
+        nextShares[sp.memberId] = Math.min(MAX_SHARES, Math.max(1, sp.shareValue))
+      }
     }
     setPercents(nextPercents)
     setExacts(nextExacts)
+    setShareWeights(
+      editing.splitType === 'SHARES'
+        ? defaultShareWeights(ids.length ? ids : members.map((m) => m.id), nextShares)
+        : {},
+    )
     setReceiptFileId(editing.receiptFileId)
     setReceiptPreview(null)
     setError(null)
@@ -106,12 +128,19 @@ export function ExpenseForm({
     [editing],
   )
   const lateJoiners = editing ? members.filter((m) => !originalSplitIds.has(m.id)) : []
+  const totalShareUnits = useMemo(
+    () => selectedIds.reduce((sum, id) => sum + (shareWeights[id] ?? 1), 0),
+    [selectedIds, shareWeights],
+  )
+
   const splitSummary =
     splitType === 'EQUAL'
       ? `Chia đều ${selected.size}/${members.length} người`
-      : splitType === 'PERCENT'
-        ? `Theo % · ${selected.size} người`
-        : `Theo giá · ${selected.size} người`
+      : splitType === 'SHARES'
+        ? `Theo suất · ${totalShareUnits} suất · ${selected.size} người`
+        : splitType === 'PERCENT'
+          ? `Theo % · ${selected.size} người`
+          : `Theo giá · ${selected.size} người`
 
   const equalShares = useMemo(() => {
     const n = selectedIds.length
@@ -131,6 +160,28 @@ export function ExpenseForm({
     return out
   }, [amount, members, selectedIds])
 
+  const weightedShares = useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const m of members) out[m.id] = 0
+    if (selectedIds.length === 0 || amount <= 0 || totalShareUnits <= 0) return out
+    const rems: { id: string; frac: number; idx: number }[] = []
+    let allocated = 0
+    selectedIds.forEach((id, idx) => {
+      const w = shareWeights[id] ?? 1
+      const prod = amount * w
+      const base = Math.floor(prod / totalShareUnits)
+      out[id] = base
+      allocated += base
+      rems.push({ id, frac: prod % totalShareUnits, idx })
+    })
+    rems.sort((a, b) => (b.frac === a.frac ? a.idx - b.idx : b.frac - a.frac))
+    let leftover = amount - allocated
+    for (let i = 0; i < leftover && i < rems.length; i++) {
+      out[rems[i].id] += 1
+    }
+    return out
+  }, [amount, members, selectedIds, shareWeights, totalShareUnits])
+
   function resetCreateForm() {
     setAmountText('')
     setTitle('')
@@ -138,11 +189,27 @@ export function ExpenseForm({
     setSelected(new Set(members.map((m) => m.id)))
     setPercents({})
     setExacts({})
+    setShareWeights({})
     setPaidBy(me?.id ?? members[0]?.id ?? '')
     setReceiptFileId(null)
     setReceiptPreview(null)
     setError(null)
     setSplitOpen(false)
+  }
+
+  function onPickSplitType(next: Exclude<SplitType, 'CARRY_OVER'>) {
+    setSplitType(next)
+    if (next === 'SHARES') {
+      setShareWeights((prev) => defaultShareWeights(selectedIds, prev))
+    }
+  }
+
+  function bumpShare(id: string, delta: number) {
+    setShareWeights((prev) => {
+      const cur = prev[id] ?? 1
+      const next = Math.min(MAX_SHARES, Math.max(1, cur + delta))
+      return { ...prev, [id]: next }
+    })
   }
 
   async function onPickReceipt(file: File | null) {
@@ -168,14 +235,25 @@ export function ExpenseForm({
     setSelected((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
-      else next.add(id)
+      else {
+        next.add(id)
+        if (splitType === 'SHARES') {
+          setShareWeights((w) => ({ ...w, [id]: w[id] ?? 1 }))
+        }
+      }
       return next
     })
   }
 
   function selectAll() {
     if (selected.size === members.length) setSelected(new Set())
-    else setSelected(new Set(members.map((m) => m.id)))
+    else {
+      const all = members.map((m) => m.id)
+      setSelected(new Set(all))
+      if (splitType === 'SHARES') {
+        setShareWeights((prev) => defaultShareWeights(all, prev))
+      }
+    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -195,6 +273,7 @@ export function ExpenseForm({
     }
     const bodyPercents: Record<string, number> = {}
     const bodyExact: Record<string, number> = {}
+    const bodyShares: Record<string, number> = {}
     if (splitType === 'PERCENT') {
       let sum = 0
       for (const id of selectedIds) {
@@ -219,6 +298,16 @@ export function ExpenseForm({
         return
       }
     }
+    if (splitType === 'SHARES') {
+      for (const id of selectedIds) {
+        const w = shareWeights[id] ?? 1
+        if (w < 1) {
+          setError('Mỗi người phải có ít nhất 1 suất')
+          return
+        }
+        bodyShares[id] = w
+      }
+    }
     const body = {
       title: title.trim(),
       amount,
@@ -227,6 +316,7 @@ export function ExpenseForm({
       participantMemberIds: selectedIds,
       percents: splitType === 'PERCENT' ? bodyPercents : undefined,
       exactAmounts: splitType === 'EXACT' ? bodyExact : undefined,
+      shares: splitType === 'SHARES' ? bodyShares : undefined,
       receiptFileId,
     }
     setSubmitting(true)
@@ -373,7 +463,7 @@ export function ExpenseForm({
         <>
       <fieldset className="mt-4">
         <legend className="text-[13px] font-medium text-on-surface">Cách chia</legend>
-        <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-surface-high p-1">
+        <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-surface-high p-1 sm:grid-cols-4">
           {splitOptions.map((opt) => {
             const active = splitType === opt.id
             return (
@@ -381,7 +471,7 @@ export function ExpenseForm({
                 key={opt.id}
                 type="button"
                 disabled={locked}
-                onClick={() => setSplitType(opt.id)}
+                onClick={() => onPickSplitType(opt.id)}
                 className={`h-9 rounded-md text-xs font-semibold transition-colors duration-100 ${
                   active ? 'bg-surface-lowest text-primary shadow-card' : 'text-on-surface-variant'
                 }`}
@@ -391,6 +481,12 @@ export function ExpenseForm({
             )
           })}
         </div>
+        {splitType === 'SHARES' ? (
+          <p className="mt-2 text-[11px] text-on-surface-variant">
+            Ví dụ 7 người chơi nhưng 6 trong nhóm: tăng 1 người lên 2 suất. Tổng hiện tại:{' '}
+            <span className="font-semibold text-on-surface">{totalShareUnits} suất</span>
+          </p>
+        ) : null}
       </fieldset>
 
       <div className="mt-4 flex items-center justify-between">
@@ -413,7 +509,9 @@ export function ExpenseForm({
           const isLate = Boolean(editing) && !originalSplitIds.has(m.id)
           let share = 0
           if (on && splitType === 'EQUAL') share = equalShares[m.id] ?? 0
+          if (on && splitType === 'SHARES') share = weightedShares[m.id] ?? 0
           if (on && splitType === 'EXACT') share = parseVndInput(exacts[m.id] || '') ?? 0
+          const units = shareWeights[m.id] ?? 1
           return (
             <li key={m.id} className="flex items-center gap-3 py-2.5">
               <label className="flex min-w-0 flex-1 items-center gap-3">
@@ -434,6 +532,32 @@ export function ExpenseForm({
                   ) : null}
                 </span>
               </label>
+              {splitType === 'SHARES' && on ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={locked || units <= 1}
+                    onClick={() => bumpShare(m.id, -1)}
+                    className="flex size-8 items-center justify-center rounded-md bg-surface-high text-sm font-semibold text-on-surface ring-1 ring-outline-variant/60 disabled:opacity-40"
+                    aria-label="Giảm suất"
+                  >
+                    −
+                  </button>
+                  <span className="font-mono w-8 text-center text-sm font-semibold text-on-surface">{units}</span>
+                  <button
+                    type="button"
+                    disabled={locked || units >= MAX_SHARES}
+                    onClick={() => bumpShare(m.id, 1)}
+                    className="flex size-8 items-center justify-center rounded-md bg-surface-high text-sm font-semibold text-on-surface ring-1 ring-outline-variant/60 disabled:opacity-40"
+                    aria-label="Tăng suất"
+                  >
+                    +
+                  </button>
+                  <span className="font-mono min-w-[4.5rem] text-right text-sm text-on-surface-variant">
+                    {formatDong(share)}
+                  </span>
+                </div>
+              ) : null}
               {splitType === 'PERCENT' && on ? (
                 <input
                   inputMode="numeric"
@@ -452,11 +576,21 @@ export function ExpenseForm({
                   onChange={(e) => setExacts((p) => ({ ...p, [m.id]: formatDongInput(e.target.value) }))}
                   className="font-mono h-9 w-24 rounded-md bg-white px-2 text-right text-base text-on-surface outline-none ring-1 ring-outline-variant focus:ring-2 focus:ring-primary min-[900px]:h-8 min-[900px]:text-sm"
                 />
-              ) : (
+              ) : null}
+              {splitType !== 'PERCENT' && splitType !== 'EXACT' && splitType !== 'SHARES' ? (
                 <span className="font-mono text-sm text-on-surface-variant">
-                  {on && splitType !== 'PERCENT' ? formatDong(share) : on ? '' : '0đ'}
+                  {on ? formatDong(share) : '0đ'}
                 </span>
-              )}
+              ) : null}
+              {splitType === 'PERCENT' && !on ? (
+                <span className="font-mono text-sm text-on-surface-variant">0đ</span>
+              ) : null}
+              {splitType === 'EXACT' && !on ? (
+                <span className="font-mono text-sm text-on-surface-variant">0đ</span>
+              ) : null}
+              {splitType === 'SHARES' && !on ? (
+                <span className="font-mono text-sm text-on-surface-variant">0đ</span>
+              ) : null}
             </li>
           )
         })}

@@ -1,7 +1,7 @@
 import { apiClient } from '@/shared/api/client'
 
 export type SessionStatus = 'OPEN' | 'SETTLING' | 'ARCHIVED'
-export type SplitType = 'EQUAL' | 'PERCENT' | 'EXACT' | 'CARRY_OVER'
+export type SplitType = 'EQUAL' | 'PERCENT' | 'EXACT' | 'SHARES' | 'CARRY_OVER'
 export type TransferStatus = 'PENDING' | 'CONFIRMED' | 'ROLLED_OVER'
 export type OptimizationMode = 'ONE_HUB' | 'MIN_TX' | 'MAX_ONE_PER_PERSON'
 
@@ -89,6 +89,7 @@ export type CreateExpenseBody = {
   participantMemberIds: string[]
   percents?: Record<string, number>
   exactAmounts?: Record<string, number>
+  shares?: Record<string, number>
   receiptFileId?: string | null
 }
 
