@@ -15,6 +15,7 @@ import {
 } from '@/shared/lib/vietqr'
 import { Button } from '@/shared/ui/Button'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
+import { StaticQrImage } from '@/shared/ui/StaticQrImage'
 import { VietQRCanvas } from '@/shared/ui/VietQRCanvas'
 
 export type TransferPayTarget = {
@@ -161,24 +162,19 @@ export function TransferPaySheet({
                   addInfo,
                   accountName: payee.accountName,
                 }}
-                size={240}
-                className="rounded-xl bg-white ring-1 ring-outline-variant/50"
+                size={320}
+                className="w-full max-w-[320px] rounded-xl bg-white ring-1 ring-outline-variant/50"
               />
               <p className="text-center text-[11px] text-on-surface-variant">
                 VietQR động · đã kèm số tiền + nội dung
               </p>
             </div>
           ) : payee?.qrUrl ? (
-            <div className="flex flex-col items-center gap-2">
-              <img
-                src={payee.qrUrl}
-                alt={`QR ${payee.nickname}`}
-                className="size-60 rounded-xl bg-white object-contain p-2 ring-1 ring-outline-variant/50"
-              />
-              <p className="text-center text-[11px] text-on-surface-variant">
-                QR tĩnh — chưa có BIN/STK để gắn số tiền. Nhờ người nhận điền ngân hàng trong Tài khoản.
-              </p>
-            </div>
+            <StaticQrImage
+              src={payee.qrUrl}
+              alt={`QR ${payee.nickname}`}
+              caption="QR tĩnh — chưa có BIN/STK để gắn số tiền. Nhờ người nhận điền ngân hàng trong Tài khoản."
+            />
           ) : (
             <p className="rounded-xl bg-warning-container px-3 py-3 text-sm text-on-warning-container">
               {payee?.nickname ?? 'Người nhận'} chưa có STK/QR. Nhờ họ cập nhật trong Tài khoản cá nhân.

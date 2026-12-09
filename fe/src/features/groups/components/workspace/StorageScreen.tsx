@@ -20,6 +20,7 @@ import { initials } from '@/shared/lib/initials'
 import { BackLink } from '@/shared/ui/BackLink'
 import { Button } from '@/shared/ui/Button'
 import { SelectField } from '@/shared/ui/SelectField'
+import { StaticQrImage } from '@/shared/ui/StaticQrImage'
 import { VietQRCanvas } from '@/shared/ui/VietQRCanvas'
 
 import { activeMembers, type GroupWorkspaceContext } from './workspace-context'
@@ -461,20 +462,17 @@ function MemberQrSheet({
                   accountNo: member.accountNo,
                   accountName: member.accountName,
                 }}
-                size={240}
-                className="rounded-xl bg-white ring-1 ring-outline-variant/50"
+                size={320}
+                className="w-full max-w-[320px] rounded-xl bg-white ring-1 ring-outline-variant/50"
               />
               <p className="text-center text-[11px] text-on-surface-variant">VietQR · nhập số tiền trên app ngân hàng</p>
             </>
           ) : member.qrUrl ? (
-            <>
-              <img
-                src={member.qrUrl}
-                alt={`QR ${member.nickname}`}
-                className="size-60 rounded-xl bg-white object-contain p-2 ring-1 ring-outline-variant/50"
-              />
-              <p className="text-center text-[11px] text-on-surface-variant">Ảnh QR đã tải lên</p>
-            </>
+            <StaticQrImage
+              src={member.qrUrl}
+              alt={`QR ${member.nickname}`}
+              caption="Ảnh QR đã tải lên — đưa gần camera để quét"
+            />
           ) : null}
         </div>
 
