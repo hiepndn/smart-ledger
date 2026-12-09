@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { ApiError, refreshSession } from '@/shared/api/client'
@@ -13,15 +13,19 @@ import {
   useNotificationEvents,
 } from '@/features/notifications'
 import { BrandMark } from '@/shared/ui/BrandMark'
+import { PullToRefresh } from '@/shared/ui/PullToRefresh'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
+import { useUiStore } from '@/shared/stores/ui-store'
 
 import type { AppShellContext } from './shell-context'
 
 export function AppShellLayout() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { pathname } = useLocation()
   const inGroupWorkspace = /^\/groups\/(?!new(?:\/|$))/.test(pathname)
+  const composerFocused = useUiStore((s) => s.composerFocused)
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
   const [sessionError, setSessionError] = useState(false)
@@ -117,6 +121,25 @@ export function AppShellLayout() {
     navigate(routes.login, { replace: true })
   }
 
+  async function refreshScreen() {
+    try {
+      await refreshSession()
+    } catch {
+      // still try me + queries
+    }
+    try {
+      const user = await fetchMe()
+      setMe(user)
+      setSessionError(false)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        navigate(routes.login, { replace: true })
+        return
+      }
+    }
+    await queryClient.invalidateQueries()
+  }
+
   if (loading) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-on-surface-variant">
@@ -162,6 +185,7 @@ export function AppShellLayout() {
 
   return (
     <div className="min-h-dvh bg-background text-on-background">
+      <PullToRefresh disabled={composerFocused} onRefresh={refreshScreen} />
       {inGroupWorkspace ? null : (
         <header className="sticky top-0 z-20 hidden border-b border-outline-variant/50 bg-background min-[900px]:block">
           <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-6">

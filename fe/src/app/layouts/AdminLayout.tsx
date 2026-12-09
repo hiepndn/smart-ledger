@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { fetchAdminOverview } from '@/features/admin/api/admin'
 import { formatCompactCount } from '@/features/admin/lib/format'
-import { ApiError } from '@/shared/api/client'
+import { ApiError, refreshSession } from '@/shared/api/client'
 import { fetchMe, logout, type Me } from '@/features/auth/api/session'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BrandMark } from '@/shared/ui/BrandMark'
+import { PullToRefresh } from '@/shared/ui/PullToRefresh'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
 
 import type { AdminShellContext } from './admin-context'
 
 export function AdminLayout() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { pathname } = useLocation()
   const [params, setParams] = useSearchParams()
   const [me, setMe] = useState<Me | null>(null)
@@ -66,6 +68,28 @@ export function AdminLayout() {
     navigate(routes.login, { replace: true })
   }
 
+  async function refreshScreen() {
+    try {
+      await refreshSession()
+    } catch {
+      // still try me + queries
+    }
+    try {
+      const user = await fetchMe()
+      if (!user.isAdmin) {
+        navigate(routes.home, { replace: true })
+        return
+      }
+      setMe(user)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        navigate(routes.login, { replace: true })
+        return
+      }
+    }
+    await queryClient.invalidateQueries()
+  }
+
   function setQuery(value: string) {
     const next = new URLSearchParams(params)
     if (value.trim()) next.set('q', value)
@@ -105,6 +129,7 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-dvh bg-background text-on-background min-[900px]:grid min-[900px]:grid-cols-[240px_1fr]">
+      <PullToRefresh onRefresh={refreshScreen} />
       <aside className="hidden min-h-dvh flex-col border-r border-outline-variant/50 bg-surface-low min-[900px]:flex">
         <div className="px-5 py-5">
           <Link to={routes.admin} aria-label="ChiaLẹ Admin">
