@@ -202,29 +202,35 @@ export function InfoScreen() {
           Đổi mức chỉ áp dụng khi thêm/sửa khoản mới; khoản đã lưu giữ số cũ.
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {roundingUnits.map((unit) => {
-          const active = unit === roundingUnit
-          return (
-            <button
-              key={unit}
-              type="button"
-              disabled={!isAdmin || roundingBusy || busy}
-              onClick={() => void onSaveRounding(unit)}
-              className={`h-10 rounded-full px-3.5 text-sm font-medium transition-colors duration-100 disabled:opacity-60 ${
-                active
-                  ? 'bg-primary text-on-primary'
-                  : 'bg-surface-high text-on-surface hover:bg-surface-highest'
-              }`}
-            >
-              {roundingUnitLabel(unit)}
-            </button>
-          )
-        })}
-      </div>
-      {!isAdmin ? (
-        <p className="mt-2 text-[11px] text-on-surface-variant">Chỉ trưởng nhóm được đổi.</p>
-      ) : null}
+      {isAdmin ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {roundingUnits.map((unit) => {
+            const active = unit === roundingUnit
+            return (
+              <button
+                key={unit}
+                type="button"
+                disabled={roundingBusy || busy}
+                onClick={() => void onSaveRounding(unit)}
+                className={`h-10 rounded-full px-3.5 text-sm font-medium transition-colors duration-100 disabled:opacity-60 ${
+                  active
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-high text-on-surface hover:bg-surface-highest'
+                }`}
+              >
+                {roundingUnitLabel(unit)}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex h-10 items-center rounded-full bg-primary px-3.5 text-sm font-medium text-on-primary">
+            {roundingUnitLabel(roundingUnit)}
+          </span>
+          <span className="text-[11px] text-on-surface-variant">Chỉ trưởng nhóm được đổi</span>
+        </div>
+      )}
     </section>
   )
 
