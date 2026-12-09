@@ -6,10 +6,10 @@ import { addMemberByUsername } from '@/features/members/api/members'
 import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
 import { TextField } from '@/shared/ui/TextField'
-import { formatDong } from '@/shared/lib/money'
 import { routes } from '@/shared/config/routes'
 
 import { createGroup } from '../api/groups'
+import { roundingUnitHelp, roundingUnitLabel } from '../model/rounding'
 import { createGroupSchema, roundingUnits } from '../model/schema'
 
 function normalizeUsername(raw: string) {
@@ -19,7 +19,7 @@ function normalizeUsername(raw: string) {
 export function CreateGroupForm() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
-  const [roundingUnit, setRoundingUnit] = useState<(typeof roundingUnits)[number]>(1000)
+  const [roundingUnit, setRoundingUnit] = useState<(typeof roundingUnits)[number]>(1)
   const [memberInput, setMemberInput] = useState('')
   const [usernames, setUsernames] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -100,10 +100,8 @@ export function CreateGroupForm() {
       />
 
       <fieldset>
-        <legend className="text-[13px] font-medium text-on-surface">Đơn vị làm tròn</legend>
-        <p className="mt-1 text-xs text-on-surface-variant">
-          Khi chia lẻ, số tiền mỗi người được làm tròn tới mức này.
-        </p>
+        <legend className="text-[13px] font-medium text-on-surface">Làm tròn khi chia tiền</legend>
+        <p className="mt-1 text-xs text-on-surface-variant">{roundingUnitHelp(roundingUnit)}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {roundingUnits.map((unit) => {
             const active = unit === roundingUnit
@@ -119,11 +117,17 @@ export function CreateGroupForm() {
                     : 'bg-surface-high text-on-surface hover:bg-surface-highest'
                 }`}
               >
-                {formatDong(unit)}
+                {roundingUnitLabel(unit)}
               </button>
             )
           })}
         </div>
+        {roundingUnit > 1 ? (
+          <p className="mt-2 rounded-lg bg-warning-container/80 px-3 py-2 text-[11px] text-on-warning-container">
+            Ví dụ chọn 1.000đ: người khác trả số tròn, phần lẻ (vài trăm–vài nghìn) do{' '}
+            <span className="font-semibold">người ứng trước</span> gánh trong khoản đó.
+          </p>
+        ) : null}
       </fieldset>
 
       <div>

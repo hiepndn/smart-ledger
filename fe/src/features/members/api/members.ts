@@ -68,3 +68,10 @@ export function renameGroup(groupId: string, name: string) {
     { method: 'PATCH', body: { name } },
   )
 }
+
+export function updateGroupRounding(groupId: string, roundingUnit: number) {
+  return apiClient<{ id: string; name: string; inviteCode: string; roundingUnit: number }>(
+    `/api/v1/groups/${groupId}`,
+    { method: 'PATCH', body: { roundingUnit } },
+  )
+}

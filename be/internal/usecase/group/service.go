@@ -12,7 +12,7 @@ import (
 )
 
 var allowedRounding = map[int]struct{}{
-	100: {}, 500: {}, 1000: {}, 5000: {},
+	1: {}, 100: {}, 500: {}, 1000: {}, 5000: {},
 }
 
 // Alphabet 32 ký tự (bỏ I/O/0/1). 12 ký tự → 32^12 ≈ 1.15e18 (~60 bit).
@@ -74,7 +74,7 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (*
 	}
 	rounding := in.RoundingUnit
 	if rounding == 0 {
-		rounding = 1000
+		rounding = 1 // mặc định: không làm tròn phần chia
 	}
 	if _, ok := allowedRounding[rounding]; !ok {
 		return nil, domain.NewError(domain.ErrValidation, "Đơn vị làm tròn không hợp lệ")
@@ -352,7 +352,8 @@ func (s *Service) DeclineInvite(ctx context.Context, actorID, groupID string) er
 }
 
 type RenameInput struct {
-	Name string
+	Name         string
+	RoundingUnit *int
 }
 
 func (s *Service) Rename(ctx context.Context, actorID, groupID string, in RenameInput) (*domain.Group, error) {
@@ -365,13 +366,36 @@ func (s *Service) Rename(ctx context.Context, actorID, groupID string, in Rename
 		return nil, err
 	}
 	if me.Role != domain.MemberRoleAdmin {
-		return nil, domain.NewError(domain.ErrForbidden, "Chỉ trưởng nhóm được đổi tên")
+		return nil, domain.NewError(domain.ErrForbidden, "Chỉ trưởng nhóm được sửa thông tin nhóm")
 	}
-	name := strings.TrimSpace(in.Name)
-	if n := utf8.RuneCountInString(name); n < 2 || n > 80 {
-		return nil, domain.NewError(domain.ErrValidation, "Nhập tên nhóm (2–80 ký tự)")
+
+	changed := false
+	if name := strings.TrimSpace(in.Name); name != "" {
+		if n := utf8.RuneCountInString(name); n < 2 || n > 80 {
+			return nil, domain.NewError(domain.ErrValidation, "Nhập tên nhóm (2–80 ký tự)")
+		}
+		if g.Name != name {
+			g.Name = name
+			changed = true
+		}
 	}
-	g.Name = name
+	if in.RoundingUnit != nil {
+		unit := *in.RoundingUnit
+		if _, ok := allowedRounding[unit]; !ok {
+			return nil, domain.NewError(domain.ErrValidation, "Đơn vị làm tròn không hợp lệ")
+		}
+		if g.RoundingUnit != unit {
+			g.RoundingUnit = unit
+			changed = true
+		}
+	}
+	if !changed {
+		// Require at least one field when caller intended an update with empty/invalid payload.
+		if strings.TrimSpace(in.Name) == "" && in.RoundingUnit == nil {
+			return nil, domain.NewError(domain.ErrValidation, "Không có thay đổi")
+		}
+		return g, nil
+	}
 	g.UpdatedAt = s.clock.Now()
 	if err := s.groups.UpdateGroup(ctx, g); err != nil {
 		return nil, err

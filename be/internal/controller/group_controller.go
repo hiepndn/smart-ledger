@@ -95,7 +95,10 @@ func (c *GroupController) Rename(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, err)
 		return
 	}
-	g, err := c.svc.Rename(r.Context(), actorID, chi.URLParam(r, "groupID"), group.RenameInput{Name: req.Name})
+	g, err := c.svc.Rename(r.Context(), actorID, chi.URLParam(r, "groupID"), group.RenameInput{
+		Name:         req.Name,
+		RoundingUnit: req.RoundingUnit,
+	})
 	if err != nil {
 		httpx.Error(w, err)
 		return

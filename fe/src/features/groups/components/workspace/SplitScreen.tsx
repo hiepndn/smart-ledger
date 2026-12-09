@@ -230,6 +230,7 @@ export function SplitScreen() {
               sessionId={active.id}
               members={splitMembers}
               nextIndex={(snap?.expenseCount ?? active.expenseCount) + 1}
+              roundingUnit={group.roundingUnit}
               locked={expensesLocked}
               lockReason={expensesLockReason}
               editing={expensesLocked ? null : editingExpense}

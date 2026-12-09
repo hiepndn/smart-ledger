@@ -162,7 +162,7 @@ func (s *Service) Create(ctx context.Context, actorID, groupID string, in Create
 		Title:            title,
 		SessionDate:      now,
 		Status:           domain.SessionStatusOpen,
-		OptimizationMode: domain.OptimizationModeOneHub,
+		OptimizationMode: domain.OptimizationModeMaxOnePerPerson,
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}

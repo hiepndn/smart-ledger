@@ -22,7 +22,7 @@ export function CreateGroupPage() {
         Tạo nhóm mới
       </h1>
       <p className="mt-1 text-sm text-on-surface-variant">
-        Đặt tên hội, thêm bạn bằng @username, chọn đơn vị làm tròn.
+        Đặt tên hội, thêm bạn bằng @username. Mặc định không làm tròn khi chia tiền.
       </p>
 
       <div className="mt-6 rounded-2xl bg-surface-lowest p-4 shadow-card ring-1 ring-outline-variant/70 sm:p-6">

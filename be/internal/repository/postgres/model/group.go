@@ -6,7 +6,7 @@ type Group struct {
 	ID           string    `gorm:"type:text;primaryKey"`
 	Name         string    `gorm:"type:text;not null"`
 	InviteCode   string    `gorm:"type:text;uniqueIndex;not null"`
-	RoundingUnit int       `gorm:"type:integer;not null;default:1000;check:rounding_unit > 0"`
+	RoundingUnit int       `gorm:"type:integer;not null;default:1;check:rounding_unit > 0"`
 	CreatedByID  string    `gorm:"type:text;not null;index"`
 	CreatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`

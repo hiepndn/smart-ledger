@@ -237,7 +237,7 @@ func TestCreateGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Name != "Lẩu tối" || g.RoundingUnit != 1000 || len(g.InviteCode) != inviteCodeLen {
+	if g.Name != "Lẩu tối" || g.RoundingUnit != 1 || len(g.InviteCode) != inviteCodeLen {
 		t.Fatalf("got %+v", g)
 	}
 	for _, c := range g.InviteCode {

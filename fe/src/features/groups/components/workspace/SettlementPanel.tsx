@@ -44,7 +44,7 @@ export function SettlementPanel({
   const me = snap.me
   const pending = snap.transfers.filter((t) => t.status === 'PENDING').length
   const netPositive = (me?.net ?? 0) >= 0
-  const currentMode = snap.optimizationMode ?? 'ONE_HUB'
+  const currentMode = snap.optimizationMode ?? 'MAX_ONE_PER_PERSON'
   const modeHint = MODE_OPTIONS.find((m) => m.value === currentMode)?.hint
   const archived = snap.status === 'ARCHIVED'
   const canCarry = snap.status === 'OPEN'

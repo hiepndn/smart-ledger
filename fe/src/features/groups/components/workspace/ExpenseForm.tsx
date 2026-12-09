@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { ApiError } from '@/shared/api/client'
 import type { MemberDTO } from '@/features/members/api/members'
@@ -9,10 +9,11 @@ import {
   type SessionSnapshotDTO,
   type SplitType,
 } from '@/features/sessions/api/sessions'
-import { compressImage, uploadGroupFile } from '@/features/storage'
+import { compressImage, deleteGroupFile, uploadGroupFile } from '@/features/storage'
 import { Button } from '@/shared/ui/Button'
 import { SelectField } from '@/shared/ui/SelectField'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
+import { roundingExpenseTip } from '@/features/groups/model/rounding'
 import { formatDong, formatDongInput, parseVndInput } from '@/shared/lib/money'
 
 const splitOptions: { id: Exclude<SplitType, 'CARRY_OVER'>; label: string }[] = [
@@ -38,6 +39,7 @@ export function ExpenseForm({
   sessionId,
   members,
   nextIndex,
+  roundingUnit = 1,
   locked,
   lockReason,
   editing,
@@ -48,12 +50,14 @@ export function ExpenseForm({
   sessionId: string
   members: MemberDTO[]
   nextIndex: number
+  roundingUnit?: number
   locked?: boolean
   lockReason?: string | null
   editing?: ExpenseDTO | null
   onCancelEdit?: () => void
   onSaved: (snap: SessionSnapshotDTO) => void
 }) {
+  const roundingTip = roundingExpenseTip(roundingUnit)
   const me = members.find((m) => m.isMe)
   const [amountText, setAmountText] = useState('')
   const [title, setTitle] = useState('')
@@ -69,6 +73,7 @@ export function ExpenseForm({
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const [receiptBusy, setReceiptBusy] = useState(false)
   const [splitOpen, setSplitOpen] = useState(Boolean(editing))
+  const receiptUploadLock = useRef(false)
 
   useEffect(() => {
     if (members.length === 0) return
@@ -213,9 +218,11 @@ export function ExpenseForm({
   }
 
   async function onPickReceipt(file: File | null) {
-    if (!file || locked) return
+    if (!file || locked || receiptUploadLock.current) return
+    receiptUploadLock.current = true
     setError(null)
     setReceiptBusy(true)
+    const previousId = receiptFileId
     try {
       const compressed = await compressImage(file)
       const uploaded = await uploadGroupFile(groupId, compressed, {
@@ -224,9 +231,17 @@ export function ExpenseForm({
       })
       setReceiptFileId(uploaded.id)
       setReceiptPreview(uploaded.url ?? URL.createObjectURL(compressed))
+      if (previousId && previousId !== uploaded.id) {
+        try {
+          await deleteGroupFile(groupId, previousId)
+        } catch {
+          // orphan cleanup best-effort
+        }
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không upload được hóa đơn.')
     } finally {
+      receiptUploadLock.current = false
       setReceiptBusy(false)
     }
   }
@@ -390,11 +405,20 @@ export function ExpenseForm({
           }))}
         />
       </div>
+      {roundingTip ? (
+        <p className="mt-2 rounded-lg bg-warning-container/80 px-3 py-2 text-[11px] text-on-warning-container">
+          {roundingTip}
+        </p>
+      ) : null}
 
       <div className="mt-4">
         <p className="text-[13px] font-medium text-on-surface">Ảnh hóa đơn (tuỳ chọn)</p>
         <div className="mt-2 flex items-center gap-3">
-          <label className="inline-flex h-10 cursor-pointer items-center rounded-lg bg-surface-high px-3 text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60">
+          <label
+            className={`inline-flex h-10 items-center rounded-lg bg-surface-high px-3 text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60 ${
+              locked || receiptBusy ? 'pointer-events-none opacity-60' : 'cursor-pointer'
+            }`}
+          >
             <SpinnerLabel
               loading={receiptBusy}
               label={receiptFileId ? 'Đổi ảnh' : 'Chọn ảnh'}

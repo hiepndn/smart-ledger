@@ -112,7 +112,7 @@ export function StorageScreen() {
   }
 
   function onPickFile(file: File | null) {
-    if (!file) return
+    if (!file || uploadMutation.isPending) return
     setError(null)
     setMessage(null)
     uploadMutation.mutate(file)

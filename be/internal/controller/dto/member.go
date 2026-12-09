@@ -28,7 +28,8 @@ type AddMemberRequest struct {
 }
 
 type RenameGroupRequest struct {
-	Name string `json:"name"`
+	Name         string `json:"name"`
+	RoundingUnit *int   `json:"roundingUnit"`
 }
 
 func MemberFromProfile(p domain.MemberProfile, actorID string, qrURL string) MemberResponse {

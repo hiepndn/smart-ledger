@@ -10,7 +10,10 @@ import {
   leaveGroup,
   removeMember,
   renameGroup,
+  updateGroupRounding,
 } from '@/features/members/api/members'
+import { roundingUnitHelp, roundingUnitLabel } from '@/features/groups/model/rounding'
+import { roundingUnits } from '@/features/groups/model/schema'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
@@ -37,8 +40,14 @@ export function InfoScreen() {
   const [busy, setBusy] = useState(false)
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [roundingUnit, setRoundingUnit] = useState(group.roundingUnit)
+  const [roundingBusy, setRoundingBusy] = useState(false)
 
   const isAdmin = members.some((m) => m.isMe && m.role === 'ADMIN')
+
+  useEffect(() => {
+    setRoundingUnit(group.roundingUnit)
+  }, [group.roundingUnit])
 
   useEffect(() => {
     const warning = (location.state as { addMemberWarning?: string } | null)?.addMemberWarning
@@ -87,6 +96,26 @@ export function InfoScreen() {
       setError(err instanceof ApiError ? err.message : 'Không đổi được tên.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function onSaveRounding(unit: number) {
+    if (!isAdmin || unit === group.roundingUnit) {
+      setRoundingUnit(unit)
+      return
+    }
+    setError(null)
+    setRoundingBusy(true)
+    setRoundingUnit(unit)
+    try {
+      await updateGroupRounding(groupId, unit)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.groups })
+    } catch (err) {
+      setRoundingUnit(group.roundingUnit)
+      setError(err instanceof ApiError ? err.message : 'Không đổi được đơn vị làm tròn.')
+    } finally {
+      setRoundingBusy(false)
     }
   }
 
@@ -154,6 +183,48 @@ export function InfoScreen() {
           {copied ? 'Đã chép' : 'Sao chép'}
         </button>
       </div>
+    </section>
+  )
+
+  const roundingCard = (
+    <section className="rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70">
+      <p className="text-xs font-medium tracking-wide text-on-surface-variant uppercase">
+        Làm tròn khi chia tiền
+      </p>
+      <p className="mt-1 text-xs text-on-surface-variant">{roundingUnitHelp(roundingUnit)}</p>
+      {roundingUnit > 1 ? (
+        <p className="mt-2 rounded-lg bg-warning-container/80 px-3 py-2 text-[11px] text-on-warning-container">
+          Phần lẻ dồn vào <span className="font-semibold">người ứng trước</span> từng khoản — không chia
+          đều cho cả nhóm. Đổi mức chỉ áp dụng khoản thêm/sửa sau này.
+        </p>
+      ) : (
+        <p className="mt-2 text-[11px] text-on-surface-variant">
+          Đổi mức chỉ áp dụng khi thêm/sửa khoản mới; khoản đã lưu giữ số cũ.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {roundingUnits.map((unit) => {
+          const active = unit === roundingUnit
+          return (
+            <button
+              key={unit}
+              type="button"
+              disabled={!isAdmin || roundingBusy || busy}
+              onClick={() => void onSaveRounding(unit)}
+              className={`h-10 rounded-full px-3.5 text-sm font-medium transition-colors duration-100 disabled:opacity-60 ${
+                active
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-surface-high text-on-surface hover:bg-surface-highest'
+              }`}
+            >
+              {roundingUnitLabel(unit)}
+            </button>
+          )
+        })}
+      </div>
+      {!isAdmin ? (
+        <p className="mt-2 text-[11px] text-on-surface-variant">Chỉ trưởng nhóm được đổi.</p>
+      ) : null}
     </section>
   )
 
@@ -321,11 +392,13 @@ export function InfoScreen() {
       <div className="mt-4 space-y-4 min-[900px]:mt-6 min-[900px]:grid min-[900px]:grid-cols-[1.2fr_0.8fr] min-[900px]:items-start min-[900px]:gap-4 min-[900px]:space-y-0">
         <div className="space-y-4">
           <div className="min-[900px]:hidden">{inviteCard}</div>
+          <div className="min-[900px]:hidden">{roundingCard}</div>
           {memberList}
           <div className="min-[900px]:hidden">{sessionList}</div>
         </div>
         <div className="hidden space-y-4 min-[900px]:block">
           {inviteCard}
+          {roundingCard}
           {sessionList}
           <div className="space-y-2">
             <button

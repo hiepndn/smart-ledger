@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { ApiError } from '@/shared/api/client'
 import type { MemberDTO } from '@/features/members/api/members'
@@ -6,7 +6,7 @@ import {
   attachTransferProof,
   type SessionSnapshotDTO,
 } from '@/features/sessions/api/sessions'
-import { compressImage, uploadGroupFile } from '@/features/storage'
+import { compressImage, deleteGroupFile, uploadGroupFile } from '@/features/storage'
 import { bankNameByBin } from '@/shared/lib/banks'
 import { formatDong } from '@/shared/lib/money'
 import {
@@ -48,6 +48,7 @@ export function TransferPaySheet({
   const [proofPreview, setProofPreview] = useState<string | null>(null)
   const [proofBusy, setProofBusy] = useState(false)
   const [shareBusy, setShareBusy] = useState(false)
+  const proofUploadLock = useRef(false)
 
   const payee = members.find((m) => m.id === transfer.toMemberId) ?? null
   const payer = members.find((m) => m.id === transfer.fromMemberId) ?? null
@@ -104,9 +105,11 @@ export function TransferPaySheet({
   }
 
   async function onPickProof(file: File | null) {
-    if (!file || !canAttach) return
+    if (!file || !canAttach || proofUploadLock.current) return
+    proofUploadLock.current = true
     setError(null)
     setProofBusy(true)
+    const previousId = proofFileId
     try {
       const compressed = await compressImage(file)
       const uploaded = await uploadGroupFile(groupId, compressed, {
@@ -117,9 +120,17 @@ export function TransferPaySheet({
       setProofFileId(uploaded.id)
       setProofPreview(uploaded.url ?? URL.createObjectURL(compressed))
       onUpdated?.(next)
+      if (previousId && previousId !== uploaded.id) {
+        try {
+          await deleteGroupFile(groupId, previousId)
+        } catch {
+          // orphan cleanup best-effort
+        }
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không gắn bill CK được.')
     } finally {
+      proofUploadLock.current = false
       setProofBusy(false)
     }
   }
@@ -259,7 +270,11 @@ export function TransferPaySheet({
           <div className="mt-4 rounded-xl bg-surface-low px-3 py-3 ring-1 ring-outline-variant/50">
             <p className="text-[13px] font-medium text-on-surface">Bill chuyển khoản</p>
             <div className="mt-2 flex items-center gap-3">
-              <label className="inline-flex h-9 cursor-pointer items-center rounded-lg bg-surface-lowest px-3 text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60">
+              <label
+                className={`inline-flex h-9 items-center rounded-lg bg-surface-lowest px-3 text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60 ${
+                  proofBusy ? 'pointer-events-none opacity-60' : 'cursor-pointer'
+                }`}
+              >
                 <SpinnerLabel
                   loading={proofBusy}
                   label={proofFileId ? 'Đổi bill' : 'Gắn ảnh bill'}
