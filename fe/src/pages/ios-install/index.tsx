@@ -79,8 +79,7 @@ export function IosInstallPage() {
           <li>Mở icon ChiaLẹ trên Màn hình chính.</li>
           <li>Đăng nhập như bình thường.</li>
           <li>
-            Bấm <span className="font-semibold text-on-surface">Bật thông báo</span> khi app hỏi, hoặc vào Hồ sơ → Nhắc
-            nợ → Gửi thông báo thử.
+            Bấm <span className="font-semibold text-on-surface">Bật thông báo</span> khi app hỏi, hoặc vào Hồ sơ → Thông báo đẩy → Bật thông báo.
           </li>
         </ol>
         <div className="mt-4 flex flex-wrap gap-2">
