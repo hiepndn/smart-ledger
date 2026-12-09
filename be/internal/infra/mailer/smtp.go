@@ -97,7 +97,7 @@ func (s SMTP) auth() smtp.Auth {
 }
 
 func (s SMTP) sendStartTLS(ctx context.Context, addr, to string, msg []byte, deadline time.Time) error {
-	d := net.Dialer{}
+	d := net.Dialer{Timeout: 8 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("mailer: dial: %w", err)
@@ -121,7 +121,10 @@ func (s SMTP) sendStartTLS(ctx context.Context, addr, to string, msg []byte, dea
 }
 
 func (s SMTP) sendImplicitTLS(ctx context.Context, addr, to string, msg []byte, deadline time.Time) error {
-	d := tls.Dialer{Config: &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}}
+	d := tls.Dialer{
+		NetDialer: &net.Dialer{Timeout: 8 * time.Second},
+		Config:    &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12},
+	}
 	conn, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("mailer: tls dial: %w", err)
@@ -138,7 +141,7 @@ func (s SMTP) sendImplicitTLS(ctx context.Context, addr, to string, msg []byte, 
 }
 
 func (s SMTP) sendPlain(ctx context.Context, addr, to string, msg []byte, deadline time.Time) error {
-	d := net.Dialer{}
+	d := net.Dialer{Timeout: 8 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("mailer: dial: %w", err)

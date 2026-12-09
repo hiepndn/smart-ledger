@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -345,16 +346,40 @@ func (m *memAuthTokens) InvalidateUnused(_ context.Context, userID string, typ d
 }
 
 type captureMailer struct {
+	mu          sync.Mutex
 	lastTo      string
 	lastSubject string
 	lastBody    string
+	sent        chan struct{}
+}
+
+func newCaptureMailer() *captureMailer {
+	return &captureMailer{sent: make(chan struct{}, 8)}
 }
 
 func (m *captureMailer) Send(_ context.Context, to, subject, htmlBody string) error {
+	m.mu.Lock()
 	m.lastTo = to
 	m.lastSubject = subject
 	m.lastBody = htmlBody
+	m.mu.Unlock()
+	select {
+	case m.sent <- struct{}{}:
+	default:
+	}
 	return nil
+}
+
+func (m *captureMailer) wait(t *testing.T) (subject, body string) {
+	t.Helper()
+	select {
+	case <-m.sent:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for mail")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lastSubject, m.lastBody
 }
 
 func extractTokenFromBody(body string) string {
@@ -375,7 +400,7 @@ func TestVerifyEmailAndPasswordReset(t *testing.T) {
 	ctx := context.Background()
 	users := newMemUsers()
 	tokens := newMemAuthTokens()
-	mail := &captureMailer{}
+	mail := newCaptureMailer()
 	svc := testService(users).WithMailer(tokens, mail)
 
 	user, _, _, err := svc.Register(ctx, RegisterInput{
@@ -387,9 +412,10 @@ func TestVerifyEmailAndPasswordReset(t *testing.T) {
 	if user.EmailVerifiedAt != nil {
 		t.Fatal("expected unverified after register")
 	}
-	verifyTok := extractTokenFromBody(mail.lastBody)
-	if verifyTok == "" || !strings.Contains(mail.lastSubject, "Xác thực") {
-		t.Fatalf("expected verify mail, got subject=%q body=%q", mail.lastSubject, mail.lastBody)
+	subject, body := mail.wait(t)
+	verifyTok := extractTokenFromBody(body)
+	if verifyTok == "" || !strings.Contains(subject, "Xác thực") {
+		t.Fatalf("expected verify mail, got subject=%q body=%q", subject, body)
 	}
 	if err := svc.VerifyEmail(ctx, verifyTok); err != nil {
 		t.Fatal(err)
@@ -399,13 +425,13 @@ func TestVerifyEmailAndPasswordReset(t *testing.T) {
 		t.Fatalf("expected verified, err=%v user=%+v", err, got)
 	}
 
-	mail.lastBody = ""
 	if err := svc.RequestPasswordReset(ctx, "hiep@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	resetTok := extractTokenFromBody(mail.lastBody)
+	_, resetBody := mail.wait(t)
+	resetTok := extractTokenFromBody(resetBody)
 	if resetTok == "" {
-		t.Fatalf("expected reset mail body, got %q", mail.lastBody)
+		t.Fatalf("expected reset mail body, got %q", resetBody)
 	}
 	if err := svc.ResetPassword(ctx, resetTok, "password2"); err != nil {
 		t.Fatal(err)

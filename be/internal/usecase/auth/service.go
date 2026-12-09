@@ -414,13 +414,11 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, userAgent stri
 		}
 		return nil, "", "", err
 	}
-	if err := s.sendEmailVerify(ctx, user); err != nil {
-		slog.Warn("send email verify failed", "user_id", user.ID, "err", err)
-	}
 	access, refresh, err := s.issueSession(ctx, user.ID, userAgent)
 	if err != nil {
 		return nil, "", "", err
 	}
+	s.queueEmailVerify(user)
 	return user, access, refresh, nil
 }
 
@@ -504,9 +502,14 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 		slog.Warn("password reset token issued but mailer missing", "user_id", user.ID)
 		return nil
 	}
-	if err := s.mailer.Send(ctx, user.Email, mail.Subject, mail.HTML); err != nil {
-		slog.Warn("send password reset failed", "user_id", user.ID, "to", user.Email, "err", err)
-	}
+	to, subject, html := user.Email, mail.Subject, mail.HTML
+	uid := user.ID
+	s.sendMailAsync("send password reset failed", uid, func(ctx context.Context) error {
+		if err := s.mailer.Send(ctx, to, subject, html); err != nil {
+			return fmt.Errorf("to=%s: %w", to, err)
+		}
+		return nil
+	})
 	return nil
 }
 
@@ -529,6 +532,26 @@ func (s *Service) ResetPassword(ctx context.Context, rawToken, newPassword strin
 	user.PasswordHash = &hash
 	user.UpdatedAt = s.clock.Now()
 	return s.users.Update(ctx, user)
+}
+
+func (s *Service) queueEmailVerify(user *domain.User) {
+	if s.authTokens == nil || s.mailer == nil || user == nil {
+		return
+	}
+	u := *user
+	s.sendMailAsync("send email verify failed", u.ID, func(ctx context.Context) error {
+		return s.sendEmailVerify(ctx, &u)
+	})
+}
+
+func (s *Service) sendMailAsync(label, userID string, fn func(context.Context) error) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		if err := fn(ctx); err != nil {
+			slog.Warn(label, "user_id", userID, "err", err)
+		}
+	}()
 }
 
 func (s *Service) sendEmailVerify(ctx context.Context, user *domain.User) error {
