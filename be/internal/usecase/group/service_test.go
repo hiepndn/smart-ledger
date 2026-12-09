@@ -2,6 +2,7 @@ package group
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -95,11 +96,23 @@ func (m *memGroups) FindByInviteCode(_ context.Context, code string) (*domain.Gr
 
 func (m *memGroups) IsMember(_ context.Context, groupID, userID string) (bool, error) {
 	for _, mem := range m.members[groupID] {
-		if mem.UserID == userID && mem.DeletedAt == nil {
+		if mem.UserID == userID && mem.DeletedAt == nil && mem.IsActive() {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+func (m *memGroups) UpdateMemberStatus(_ context.Context, id string, status domain.MemberStatus) error {
+	for _, members := range m.members {
+		for _, mem := range members {
+			if mem.ID == id && mem.DeletedAt == nil {
+				mem.Status = status
+				return nil
+			}
+		}
+	}
+	return domain.ErrNotFound
 }
 
 func (m *memGroups) ListMembers(_ context.Context, groupID string) ([]domain.MemberProfile, error) {
@@ -169,7 +182,7 @@ func (m *memGroups) UpdateGroup(_ context.Context, g *domain.Group) error {
 func (m *memGroups) CountAdmins(_ context.Context, groupID string) (int, error) {
 	n := 0
 	for _, mem := range m.members[groupID] {
-		if mem.DeletedAt == nil && mem.Role == domain.MemberRoleAdmin {
+		if mem.DeletedAt == nil && mem.IsActive() && mem.Role == domain.MemberRoleAdmin {
 			n++
 		}
 	}
@@ -187,6 +200,9 @@ func (m *memGroups) ListForUser(_ context.Context, userID string) ([]domain.Grou
 		active := 0
 		for _, mem := range members {
 			if mem.DeletedAt != nil {
+				continue
+			}
+			if !mem.IsActive() {
 				continue
 			}
 			active++
@@ -276,17 +292,69 @@ func TestAddByUsername(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.UserID != "u2" || m.Nickname != "Chat QA" {
+	if m.UserID != "u2" || m.Nickname != "Chat QA" || m.Status != domain.MemberStatusPending {
 		t.Fatalf("got %+v", m)
+	}
+	ok, err := store.IsMember(context.Background(), g.ID, "u2")
+	if err != nil || ok {
+		t.Fatalf("pending invite must not count as member, ok=%v err=%v", ok, err)
 	}
 
 	_, err = svc.AddByUsername(context.Background(), "u1", g.ID, AddByUsernameInput{Username: "chatqa"})
 	if err == nil {
-		t.Fatal("want already member")
+		t.Fatal("want already invited")
 	}
 
 	_, err = svc.AddByUsername(context.Background(), "u1", g.ID, AddByUsernameInput{Username: "nobody"})
 	if err == nil {
 		t.Fatal("want not found")
+	}
+
+	joined, err := svc.AcceptInvite(context.Background(), "u2", g.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if joined.ID != g.ID {
+		t.Fatalf("got %+v", joined)
+	}
+	ok, err = store.IsMember(context.Background(), g.ID, "u2")
+	if err != nil || !ok {
+		t.Fatalf("accepted invite must be member, ok=%v err=%v", ok, err)
+	}
+
+	if err := svc.DeclineInvite(context.Background(), "u2", g.ID); err == nil {
+		t.Fatal("want decline error after accept")
+	}
+}
+
+func TestDeclineInvite(t *testing.T) {
+	store := newMemGroups()
+	users := memUsers{
+		u: &domain.User{ID: "u1", Name: "Hiệp", Username: "hiep"},
+		byName: map[string]*domain.User{
+			"hiep":   {ID: "u1", Name: "Hiệp", Username: "hiep"},
+			"chatqa": {ID: "u2", Name: "Chat QA", Username: "chatqa"},
+		},
+	}
+	svc := NewService(store, users, nil, nopTx{}, security.ULIDGenerator{}, usecase.RealClock{})
+	g, err := svc.Create(context.Background(), "u1", CreateInput{Name: "Nhóm test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddByUsername(context.Background(), "u1", g.ID, AddByUsernameInput{Username: "chatqa"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeclineInvite(context.Background(), "u2", g.ID); err != nil {
+		t.Fatal(err)
+	}
+	ok, err := store.IsMember(context.Background(), g.ID, "u2")
+	if err != nil || ok {
+		t.Fatalf("declined invite must not be member, ok=%v err=%v", ok, err)
+	}
+	if _, err := store.FindMemberByUser(context.Background(), g.ID, "u2"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("declined invite should remove pending row, err=%v", err)
+	}
+	if err := svc.DeclineInvite(context.Background(), "u2", g.ID); err == nil {
+		t.Fatal("want missing invite error")
 	}
 }

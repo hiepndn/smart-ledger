@@ -69,6 +69,9 @@ func (s *Service) Send(ctx context.Context, actorID, groupID string, in SendInpu
 	byID := make(map[string]domain.MemberProfile, len(members))
 	userIDs := make([]string, 0, len(members))
 	for _, m := range members {
+		if !m.IsActive() {
+			continue
+		}
 		byID[m.ID] = m
 		userIDs = append(userIDs, m.UserID)
 	}
@@ -121,7 +124,7 @@ func (s *Service) Send(ctx context.Context, actorID, groupID string, in SendInpu
 			"link":      link,
 		}
 		for _, m := range members {
-			if m.UserID == "" || m.UserID == actorID {
+			if !m.IsActive() || m.UserID == "" || m.UserID == actorID {
 				continue
 			}
 			if _, ok := mentioned[m.UserID]; ok {
@@ -163,7 +166,7 @@ func (s *Service) Typing(ctx context.Context, actorID, groupID string) error {
 	}
 	others := make([]string, 0, len(members))
 	for _, m := range members {
-		if m.UserID == actorID {
+		if !m.IsActive() || m.UserID == actorID {
 			continue
 		}
 		others = append(others, m.UserID)
@@ -212,6 +215,9 @@ func resolveMentionIDs(explicit []string, body string, members []domain.MemberPr
 	byNick := make(map[string]string, len(members))
 	valid := make(map[string]struct{}, len(members))
 	for _, m := range members {
+		if !m.IsActive() {
+			continue
+		}
 		valid[m.ID] = struct{}{}
 		key := strings.ToLower(strings.TrimSpace(m.Nickname))
 		if key != "" {

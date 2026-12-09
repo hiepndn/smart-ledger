@@ -5,11 +5,20 @@ export type MemberDTO = {
   userId: string
   nickname: string
   role: 'ADMIN' | 'MEMBER'
+  status?: 'ACTIVE' | 'PENDING'
   isMe: boolean
   bankBin: string | null
   accountNo: string | null
   accountName: string | null
   qrUrl: string | null
+}
+
+export function isPendingMember(member: MemberDTO) {
+  return member.status === 'PENDING'
+}
+
+export function activeMembers(members: MemberDTO[]) {
+  return members.filter((m) => !isPendingMember(m))
 }
 
 export function listMembers(groupId: string) {
@@ -28,6 +37,17 @@ export function addMemberByUsername(groupId: string, username: string) {
     method: 'POST',
     body: { username },
   })
+}
+
+export function acceptGroupInvite(groupId: string) {
+  return apiClient<{ id: string; name: string; inviteCode: string; roundingUnit: number }>(
+    `/api/v1/groups/${groupId}/invites/accept`,
+    { method: 'POST' },
+  )
+}
+
+export function declineGroupInvite(groupId: string) {
+  return apiClient<void>(`/api/v1/groups/${groupId}/invites/decline`, { method: 'POST' })
 }
 
 export function leaveGroup(groupId: string) {

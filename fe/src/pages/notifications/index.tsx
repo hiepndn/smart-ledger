@@ -9,6 +9,7 @@ import {
   markNotificationRead,
   type NotificationDTO,
 } from '@/features/notifications'
+import { acceptGroupInvite, declineGroupInvite } from '@/features/members/api/members'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
@@ -33,6 +34,8 @@ export function NotificationsPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<FilterTab>('all')
   const [openingId, setOpeningId] = useState<string | null>(null)
+  const [inviteBusy, setInviteBusy] = useState<{ id: string; action: 'accept' | 'decline' } | null>(null)
+  const [resolvedInvites, setResolvedInvites] = useState<Record<string, 'accept' | 'decline'>>({})
   const openingRef = useRef<string | null>(null)
 
   const listQuery = useQuery({
@@ -83,6 +86,10 @@ export function NotificationsPage() {
   const groups = useMemo(() => groupByDay(filtered), [filtered])
 
   function openItem(n: NotificationDTO) {
+    if (n.type === 'GROUP_INVITE') {
+      if (!n.readAt) markOne.mutate(n.id)
+      return
+    }
     if (openingRef.current) return
     openingRef.current = n.id
     setOpeningId(n.id)
@@ -94,6 +101,31 @@ export function NotificationsPage() {
     }
     openingRef.current = null
     setOpeningId(null)
+  }
+
+  async function onInviteAction(n: NotificationDTO, action: 'accept' | 'decline') {
+    const groupId = typeof n.payload.groupId === 'string' ? n.payload.groupId : ''
+    if (!groupId || inviteBusy) return
+    setInviteBusy({ id: n.id, action })
+    try {
+      if (action === 'accept') {
+        await acceptGroupInvite(groupId)
+        setResolvedInvites((prev) => ({ ...prev, [n.id]: 'accept' }))
+        if (!n.readAt) markOne.mutate(n.id)
+        await queryClient.invalidateQueries({ queryKey: queryKeys.groups })
+        await queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+        navigate(routes.group(groupId))
+        return
+      }
+      await declineGroupInvite(groupId)
+      setResolvedInvites((prev) => ({ ...prev, [n.id]: 'decline' }))
+      if (!n.readAt) markOne.mutate(n.id)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Không xử lý được lời mời.')
+    } finally {
+      setInviteBusy(null)
+    }
   }
 
   function goBack() {
@@ -186,9 +218,17 @@ export function NotificationsPage() {
                   <li key={n.id}>
                     <NotificationCard
                       notification={n}
-                      busy={openingId === n.id}
+                      busy={openingId === n.id || inviteBusy?.id === n.id}
+                      busyAction={inviteBusy?.id === n.id ? inviteBusy.action : undefined}
+                      inviteResolved={resolvedInvites[n.id]}
                       onOpen={() => openItem(n)}
-                      onPrimary={() => openItem(n)}
+                      onAction={(actionId) => {
+                        if (n.type === 'GROUP_INVITE' && (actionId === 'accept' || actionId === 'decline')) {
+                          void onInviteAction(n, actionId)
+                          return
+                        }
+                        openItem(n)
+                      }}
                     />
                   </li>
                 ))}
@@ -228,22 +268,40 @@ function FilterChip({
 function NotificationCard({
   notification: n,
   busy,
+  busyAction,
+  inviteResolved,
   onOpen,
-  onPrimary,
+  onAction,
 }: {
   notification: NotificationDTO
   busy?: boolean
+  busyAction?: 'accept' | 'decline'
+  inviteResolved?: 'accept' | 'decline'
   onOpen: () => void
-  onPrimary: () => void
+  onAction: (actionId: string) => void
 }) {
   const unread = !n.readAt
   const title = typeof n.payload.title === 'string' ? n.payload.title : typeLabel(n.type)
   const body = typeof n.payload.body === 'string' ? n.payload.body : ''
   const groupName = typeof n.payload.groupName === 'string' ? n.payload.groupName : null
-  const meta = [groupName, formatRelative(n.createdAt)].filter(Boolean).join(' · ')
+  const invitedBy = typeof n.payload.invitedBy === 'string' ? n.payload.invitedBy : null
+  const meta =
+    n.type === 'GROUP_INVITE'
+      ? formatRelative(n.createdAt)
+      : [groupName, formatRelative(n.createdAt)].filter(Boolean).join(' · ')
   const visual = visualForType(n.type)
-  const actions = actionsForType(n.type)
-  const headline = headlineFor(n.type, title)
+  const actions = inviteResolved ? [] : actionsForType(n.type)
+  const headline = headlineFor(n.type, title, groupName)
+  const displayBody =
+    n.type === 'GROUP_INVITE'
+      ? inviteResolved === 'accept'
+        ? 'Bạn đã tham gia nhóm'
+        : inviteResolved === 'decline'
+          ? 'Bạn đã từ chối lời mời'
+          : invitedBy
+            ? `${invitedBy} đã mời bạn`
+            : body
+      : body
 
   return (
     <article
@@ -274,8 +332,8 @@ function NotificationCard({
               <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Chưa đọc" />
             ) : null}
           </span>
-          {body ? (
-            <span className="mt-1 block text-sm leading-snug text-on-surface-variant">{body}</span>
+          {displayBody ? (
+            <span className="mt-1 block text-sm leading-snug text-on-surface-variant">{displayBody}</span>
           ) : null}
           <span className="mt-1.5 block text-[12px] text-on-surface-variant">{meta}</span>
         </span>
@@ -285,17 +343,24 @@ function NotificationCard({
         <div className={`mt-3 flex gap-2 ${actions.length === 1 ? '' : ''}`}>
           {actions.map((action) => (
             <Button
-              key={action.label}
+              key={action.id}
               type="button"
               variant={action.variant}
-              loading={busy}
+              loading={busy && busyAction === action.id}
+              disabled={busy}
               className={actions.length === 1 ? 'w-full' : 'flex-1'}
               onClick={(e) => {
                 e.stopPropagation()
-                onPrimary()
+                onAction(action.id)
               }}
             >
-              {busy ? 'Đang mở…' : action.label}
+              {busy && busyAction === action.id
+                ? action.id === 'accept'
+                  ? 'Đang tham gia…'
+                  : action.id === 'decline'
+                    ? 'Đang từ chối…'
+                    : 'Đang mở…'
+                : action.label}
             </Button>
           ))}
         </div>
@@ -304,20 +369,28 @@ function NotificationCard({
   )
 }
 
-function headlineFor(type: string, title: string) {
+function headlineFor(type: string, title: string, groupName?: string | null) {
   if (type === 'DEBT_REMINDER') return 'Bạn có khoản cần chuyển'
+  if (type === 'GROUP_INVITE') {
+    return groupName ? `Bạn được mời vào nhóm ${groupName}` : title || 'Bạn được mời vào nhóm'
+  }
   return title
 }
 
-function actionsForType(type: string): { label: string; variant: 'primary' | 'outline' }[] {
+function actionsForType(type: string): { id: string; label: string; variant: 'primary' | 'outline' }[] {
   switch (type) {
+    case 'GROUP_INVITE':
+      return [
+        { id: 'decline', label: 'Từ chối', variant: 'outline' },
+        { id: 'accept', label: 'Tham gia', variant: 'primary' },
+      ]
     case 'DEBT_REMINDER':
     case 'SESSION_SETTLING':
-      return [{ label: 'Mở QR & Chuyển', variant: 'outline' }]
+      return [{ id: 'open', label: 'Mở QR & Chuyển', variant: 'outline' }]
     case 'SETTLEMENT_CONFIRMED':
-      return [{ label: 'Xem buổi', variant: 'primary' }]
+      return [{ id: 'open', label: 'Xem buổi', variant: 'primary' }]
     case 'MENTION':
-      return [{ label: 'Xem thảo luận', variant: 'outline' }]
+      return [{ id: 'open', label: 'Xem thảo luận', variant: 'outline' }]
     default:
       return []
   }
@@ -355,6 +428,7 @@ function visualForType(type: string): { bg: string; icon: ReactNode } {
           </svg>
         ),
       }
+    case 'GROUP_INVITE':
     case 'MEMBER_JOINED':
       return {
         bg: 'bg-surface-high text-on-surface-variant',
@@ -396,6 +470,8 @@ function typeLabel(type: string) {
       return 'Nhắc nợ'
     case 'MENTION':
       return 'Được nhắc tên'
+    case 'GROUP_INVITE':
+      return 'Lời mời nhóm'
     case 'MEMBER_JOINED':
       return 'Thành viên mới'
     case 'EXPENSE_ADDED':

@@ -39,6 +39,7 @@ type GroupStore interface {
 	SoftDelete(ctx context.Context, id string, freedInviteCode string) error
 	UpdateGroup(ctx context.Context, g *domain.Group) error
 	CountAdmins(ctx context.Context, groupID string) (int, error)
+	UpdateMemberStatus(ctx context.Context, id string, status domain.MemberStatus) error
 }
 
 type Service struct {
@@ -122,6 +123,7 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (*
 			UserID:    actorID,
 			Nickname:  nick,
 			Role:      domain.MemberRoleAdmin,
+			Status:    domain.MemberStatusActive,
 			CreatedAt: now,
 		}); err != nil {
 			return err
@@ -210,12 +212,13 @@ func (s *Service) AddByUsername(ctx context.Context, actorID, groupID string, in
 	if user.ID == actorID {
 		return nil, domain.NewError(domain.ErrValidation, "Bạn đã ở trong nhóm")
 	}
-	ok, err := s.groups.IsMember(ctx, groupID, user.ID)
-	if err != nil {
+	if existing, err := s.groups.FindMemberByUser(ctx, groupID, user.ID); err == nil {
+		if existing.IsActive() {
+			return nil, domain.NewError(domain.ErrConflict, "Thành viên này đã trong nhóm")
+		}
+		return nil, domain.NewError(domain.ErrConflict, "Đã gửi lời mời, đang chờ xác nhận")
+	} else if !errors.Is(err, domain.ErrNotFound) {
 		return nil, err
-	}
-	if ok {
-		return nil, domain.NewError(domain.ErrConflict, "Thành viên này đã trong nhóm")
 	}
 	nick := strings.TrimSpace(user.Name)
 	if nick == "" {
@@ -228,6 +231,7 @@ func (s *Service) AddByUsername(ctx context.Context, actorID, groupID string, in
 		UserID:    user.ID,
 		Nickname:  nick,
 		Role:      domain.MemberRoleMember,
+		Status:    domain.MemberStatusPending,
 		CreatedAt: now,
 	}
 	if err := s.groups.CreateMember(ctx, m); err != nil {
@@ -236,12 +240,21 @@ func (s *Service) AddByUsername(ctx context.Context, actorID, groupID string, in
 		}
 		return nil, err
 	}
+	inviterName := "Một thành viên"
+	if actor, err := s.users.FindByID(ctx, actorID); err == nil {
+		if n := strings.TrimSpace(actor.Name); n != "" {
+			inviterName = n
+		} else if actor.Username != "" {
+			inviterName = actor.Username
+		}
+	}
 	if s.notify != nil {
-		_ = s.notify.Notify(ctx, user.ID, string(domain.NotificationTypeMemberJoined), map[string]any{
-			"title":   "Bạn được thêm vào nhóm",
-			"body":    g.Name,
-			"groupId": groupID,
-			"link":    "/groups/" + groupID,
+		_ = s.notify.Notify(ctx, user.ID, string(domain.NotificationTypeGroupInvite), map[string]any{
+			"title":     "Bạn được mời vào nhóm " + g.Name,
+			"body":      inviterName + " đã mời bạn",
+			"groupName": g.Name,
+			"groupId":   groupID,
+			"invitedBy": inviterName,
 		})
 	}
 	return m, nil
@@ -266,12 +279,16 @@ func (s *Service) Join(ctx context.Context, actorID string, in JoinInput) (*doma
 		}
 		return nil, err
 	}
-	ok, err := s.groups.IsMember(ctx, g.ID, actorID)
-	if err != nil {
-		return nil, err
-	}
-	if ok {
+	if existing, err := s.groups.FindMemberByUser(ctx, g.ID, actorID); err == nil {
+		if existing.IsActive() {
+			return g, nil
+		}
+		if err := s.groups.UpdateMemberStatus(ctx, existing.ID, domain.MemberStatusActive); err != nil {
+			return nil, err
+		}
 		return g, nil
+	} else if !errors.Is(err, domain.ErrNotFound) {
+		return nil, err
 	}
 	user, err := s.users.FindByID(ctx, actorID)
 	if err != nil {
@@ -288,6 +305,7 @@ func (s *Service) Join(ctx context.Context, actorID string, in JoinInput) (*doma
 		UserID:    actorID,
 		Nickname:  nick,
 		Role:      domain.MemberRoleMember,
+		Status:    domain.MemberStatusActive,
 		CreatedAt: now,
 	}); err != nil {
 		if errors.Is(err, domain.ErrConflict) {
@@ -296,6 +314,41 @@ func (s *Service) Join(ctx context.Context, actorID string, in JoinInput) (*doma
 		return nil, err
 	}
 	return g, nil
+}
+
+func (s *Service) AcceptInvite(ctx context.Context, actorID, groupID string) (*domain.Group, error) {
+	g, err := s.groups.FindByID(ctx, groupID)
+	if err != nil {
+		return nil, err
+	}
+	me, err := s.groups.FindMemberByUser(ctx, groupID, actorID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil, domain.NewError(domain.ErrNotFound, "Không có lời mời vào nhóm này")
+		}
+		return nil, err
+	}
+	if me.IsActive() {
+		return g, nil
+	}
+	if err := s.groups.UpdateMemberStatus(ctx, me.ID, domain.MemberStatusActive); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+func (s *Service) DeclineInvite(ctx context.Context, actorID, groupID string) error {
+	me, err := s.groups.FindMemberByUser(ctx, groupID, actorID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.NewError(domain.ErrNotFound, "Không có lời mời vào nhóm này")
+		}
+		return err
+	}
+	if me.IsActive() {
+		return domain.NewError(domain.ErrInvalidState, "Bạn đã ở trong nhóm")
+	}
+	return s.groups.SoftDeleteMember(ctx, me.ID)
 }
 
 type RenameInput struct {

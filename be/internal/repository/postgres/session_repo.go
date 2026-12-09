@@ -374,11 +374,25 @@ func (r *GroupRepo) UpdateGroup(ctx context.Context, g *domain.Group) error {
 	return FromContext(ctx, r.db.DB).WithContext(ctx).Save(mapper.GroupToModel(g)).Error
 }
 
+func (r *GroupRepo) UpdateMemberStatus(ctx context.Context, id string, status domain.MemberStatus) error {
+	res := FromContext(ctx, r.db.DB).WithContext(ctx).
+		Model(&model.GroupMember{}).
+		Where("id = ? AND deleted_at IS NULL", id).
+		Update("status", string(status))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 func (r *GroupRepo) CountAdmins(ctx context.Context, groupID string) (int, error) {
 	var n int64
 	err := FromContext(ctx, r.db.DB).WithContext(ctx).
 		Model(&model.GroupMember{}).
-		Where("group_id = ? AND role = ? AND deleted_at IS NULL", groupID, string(domain.MemberRoleAdmin)).
+		Where("group_id = ? AND role = ? AND deleted_at IS NULL AND status = ?", groupID, string(domain.MemberRoleAdmin), string(domain.MemberStatusActive)).
 		Count(&n).Error
 	return int(n), err
 }

@@ -106,6 +106,8 @@ func New(deps Deps) http.Handler {
 			r.Delete("/groups/{groupID}", deps.Groups.Delete)
 			r.Get("/groups/{groupID}/members", deps.Groups.ListMembers)
 			r.Post("/groups/{groupID}/members", deps.Groups.AddMember)
+			r.Post("/groups/{groupID}/invites/accept", deps.Groups.AcceptInvite)
+			r.Post("/groups/{groupID}/invites/decline", deps.Groups.DeclineInvite)
 			r.Delete("/groups/{groupID}/members/{memberID}", deps.Groups.RemoveMember)
 			r.Post("/groups/{groupID}/leave", deps.Groups.Leave)
 			r.Get("/groups/{groupID}/messages", deps.Messages.List)

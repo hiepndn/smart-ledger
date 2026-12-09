@@ -6,6 +6,7 @@ import { ApiError } from '@/shared/api/client'
 import {
   addMemberByUsername,
   deleteGroup,
+  isPendingMember,
   leaveGroup,
   removeMember,
   renameGroup,
@@ -68,7 +69,7 @@ export function InfoScreen() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.members(groupId) })
       await queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không thêm được thành viên.')
+      setError(err instanceof ApiError ? err.message : 'Không gửi được lời mời.')
     } finally {
       setBusy(false)
     }
@@ -120,7 +121,8 @@ export function InfoScreen() {
   }
 
   async function onRemoveMember(memberId: string, nickname: string) {
-    if (!window.confirm(`Xoá “${nickname}” khỏi nhóm?`)) return
+    const pending = members.some((m) => m.id === memberId && isPendingMember(m))
+    if (!window.confirm(pending ? `Huỷ lời mời “${nickname}”?` : `Xoá “${nickname}” khỏi nhóm?`)) return
     setError(null)
     setRemovingId(memberId)
     setBusy(true)
@@ -167,7 +169,7 @@ export function InfoScreen() {
             onClick={() => setShowAdd((v) => !v)}
             className="text-xs font-semibold text-primary"
           >
-            Thêm nhanh
+            Mời
           </button>
         ) : null}
       </div>
@@ -183,39 +185,52 @@ export function InfoScreen() {
               className="h-10 min-w-0 flex-1 rounded-lg px-3 text-base ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary min-[900px]:text-sm"
             />
             <Button type="submit" disabled={!username.trim()} loading={busy}>
-              {busy ? 'Đang thêm…' : 'Thêm'}
+              {busy ? 'Đang gửi…' : 'Mời'}
             </Button>
           </div>
           <p className="text-[11px] text-on-surface-variant">
-            Bạn bè phải đã có tài khoản ChiaLẹ
+            Họ nhận thông báo và phải đồng ý mới vào nhóm
           </p>
         </form>
       ) : null}
       <ul className="mt-3 divide-y divide-outline-variant/50">
-        {members.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 py-2.5">
-            <span className="flex size-9 items-center justify-center rounded-full bg-surface-variant text-xs font-semibold text-primary">
-              {initials(m.nickname)}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-on-surface">
-              {m.nickname}
-              {m.isMe ? ' (Bạn)' : ''}
-            </span>
-            <span className="text-xs text-on-surface-variant">
-              {m.role === 'ADMIN' ? 'Trưởng nhóm' : 'Thành viên'}
-            </span>
-            {isAdmin && !m.isMe ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void onRemoveMember(m.id, m.nickname)}
-                className="shrink-0 text-xs font-semibold text-error disabled:opacity-50"
-              >
-                <SpinnerLabel loading={removingId === m.id} label="Xoá" loadingLabel="Đang xoá…" />
-              </button>
-            ) : null}
-          </li>
-        ))}
+        {members.map((m) => {
+          const pending = isPendingMember(m)
+          return (
+            <li key={m.id} className="flex items-center gap-3 py-2.5">
+              <span className="flex size-9 items-center justify-center rounded-full bg-surface-variant text-xs font-semibold text-primary">
+                {initials(m.nickname)}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-on-surface">
+                {m.nickname}
+                {m.isMe ? ' (Bạn)' : ''}
+              </span>
+              {pending ? (
+                <span className="shrink-0 rounded-full bg-warning-container px-2 py-0.5 text-[11px] font-semibold text-on-warning-container">
+                  Đang chờ
+                </span>
+              ) : (
+                <span className="text-xs text-on-surface-variant">
+                  {m.role === 'ADMIN' ? 'Trưởng nhóm' : 'Thành viên'}
+                </span>
+              )}
+              {isAdmin && !m.isMe ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onRemoveMember(m.id, m.nickname)}
+                  className="shrink-0 text-xs font-semibold text-error disabled:opacity-50"
+                >
+                  <SpinnerLabel
+                    loading={removingId === m.id}
+                    label={pending ? 'Huỷ mời' : 'Xoá'}
+                    loadingLabel={pending ? 'Đang huỷ…' : 'Đang xoá…'}
+                  />
+                </button>
+              ) : null}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
@@ -280,7 +295,7 @@ export function InfoScreen() {
         </div>
         {isAdmin ? (
           <Button type="button" onClick={() => setShowAdd(true)}>
-            Thêm thành viên
+            Mời thành viên
           </Button>
         ) : null}
       </header>

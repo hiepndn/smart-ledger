@@ -87,7 +87,7 @@ func (r *GroupRepo) IsMember(ctx context.Context, groupID, userID string) (bool,
 	var n int64
 	err := FromContext(ctx, r.db.DB).WithContext(ctx).
 		Model(&model.GroupMember{}).
-		Where("group_id = ? AND user_id = ? AND deleted_at IS NULL", groupID, userID).
+		Where("group_id = ? AND user_id = ? AND deleted_at IS NULL AND status = ?", groupID, userID, string(domain.MemberStatusActive)).
 		Count(&n).Error
 	return n > 0, err
 }
@@ -103,7 +103,7 @@ func (r *GroupRepo) ListForUser(ctx context.Context, userID string) ([]domain.Gr
 	err := FromContext(ctx, r.db.DB).WithContext(ctx).
 		Table("groups").
 		Select(`groups.*,
-			(SELECT count(*) FROM group_members gm WHERE gm.group_id = groups.id AND gm.deleted_at IS NULL) AS member_count,
+			(SELECT count(*) FROM group_members gm WHERE gm.group_id = groups.id AND gm.deleted_at IS NULL AND gm.status = 'ACTIVE') AS member_count,
 			(SELECT count(*) FROM sessions s WHERE s.group_id = groups.id AND s.deleted_at IS NULL) AS session_count,
 			(SELECT COALESCE(SUM(
 				CASE
@@ -119,7 +119,7 @@ func (r *GroupRepo) ListForUser(ctx context.Context, userID string) ([]domain.Gr
 			WHERE st.status = 'PENDING'
 				AND (st.from_member_id = m.id OR st.to_member_id = m.id)
 			) AS net_minor`).
-		Joins("JOIN group_members m ON m.group_id = groups.id AND m.user_id = ? AND m.deleted_at IS NULL", userID).
+		Joins("JOIN group_members m ON m.group_id = groups.id AND m.user_id = ? AND m.deleted_at IS NULL AND m.status = 'ACTIVE'", userID).
 		Where("groups.deleted_at IS NULL").
 		Order("groups.updated_at DESC").
 		Scan(&rows).Error

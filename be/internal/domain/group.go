@@ -9,6 +9,17 @@ const (
 	MemberRoleMember MemberRole = "MEMBER"
 )
 
+type MemberStatus string
+
+const (
+	MemberStatusActive  MemberStatus = "ACTIVE"
+	MemberStatusPending MemberStatus = "PENDING"
+)
+
+func (s MemberStatus) IsActive() bool {
+	return s != MemberStatusPending
+}
+
 type Group struct {
 	ID           string
 	Name         string
@@ -35,11 +46,16 @@ type GroupMember struct {
 	UserID           string
 	Nickname         string
 	Role             MemberRole
+	Status           MemberStatus
 	OverrideBankBin  *string
 	OverrideAccNo    *string
 	OverrideQRFileID *string
 	CreatedAt        time.Time
 	DeletedAt        *time.Time
+}
+
+func (m GroupMember) IsActive() bool {
+	return m.Status.IsActive()
 }
 
 // MemberProfile is a group member with optional linked user payment details.

@@ -137,6 +137,7 @@ function visualForType(type: string): { bg: string; icon: ReactNode } {
           </svg>
         ),
       }
+    case 'GROUP_INVITE':
     case 'MEMBER_JOINED':
       return {
         bg: 'bg-surface-high text-on-surface-variant',

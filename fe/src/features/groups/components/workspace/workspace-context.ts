@@ -1,6 +1,6 @@
 import type { AppShellContext } from '@/app/layouts/shell-context'
 import type { GroupDTO } from '@/features/groups/api/groups'
-import type { MemberDTO } from '@/features/members/api/members'
+import { activeMembers, type MemberDTO } from '@/features/members/api/members'
 import type { SessionSummaryDTO } from '@/features/sessions/api/sessions'
 
 export type GroupWorkspaceContext = AppShellContext & {
@@ -19,3 +19,5 @@ export function memberName(members: MemberDTO[], id: string) {
 export function memberById(members: MemberDTO[], id: string) {
   return members.find((row) => row.id === id) ?? null
 }
+
+export { activeMembers }

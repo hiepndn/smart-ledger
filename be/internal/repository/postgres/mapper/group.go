@@ -47,6 +47,7 @@ func MemberToModel(d *domain.GroupMember) *model.GroupMember {
 		UserID:           d.UserID,
 		Nickname:         d.Nickname,
 		Role:             string(d.Role),
+		Status:           memberStatusOrActive(d.Status),
 		OverrideBankBin:  d.OverrideBankBin,
 		OverrideAccNo:    d.OverrideAccNo,
 		OverrideQRFileID: d.OverrideQRFileID,
@@ -65,10 +66,18 @@ func MemberToDomain(m *model.GroupMember) *domain.GroupMember {
 		UserID:           m.UserID,
 		Nickname:         m.Nickname,
 		Role:             domain.MemberRole(m.Role),
+		Status:           domain.MemberStatus(memberStatusOrActive(domain.MemberStatus(m.Status))),
 		OverrideBankBin:  m.OverrideBankBin,
 		OverrideAccNo:    m.OverrideAccNo,
 		OverrideQRFileID: m.OverrideQRFileID,
 		CreatedAt:        m.CreatedAt,
 		DeletedAt:        m.DeletedAt,
 	}
+}
+
+func memberStatusOrActive(status domain.MemberStatus) string {
+	if status == domain.MemberStatusPending {
+		return string(domain.MemberStatusPending)
+	}
+	return string(domain.MemberStatusActive)
 }

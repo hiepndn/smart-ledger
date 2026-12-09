@@ -155,8 +155,41 @@ func (c *GroupController) AddMember(w http.ResponseWriter, r *http.Request) {
 		UserID:   m.UserID,
 		Nickname: m.Nickname,
 		Role:     string(m.Role),
+		Status:   string(m.Status),
 		IsMe:     false,
 	})
+}
+
+func (c *GroupController) AcceptInvite(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := middleware.UserID(r.Context())
+	if !ok {
+		httpx.Error(w, domain.ErrUnauthenticated)
+		return
+	}
+	g, err := c.svc.AcceptInvite(r.Context(), actorID, chi.URLParam(r, "groupID"))
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, dto.GroupResponse{
+		ID:           g.ID,
+		Name:         g.Name,
+		InviteCode:   g.InviteCode,
+		RoundingUnit: g.RoundingUnit,
+	})
+}
+
+func (c *GroupController) DeclineInvite(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := middleware.UserID(r.Context())
+	if !ok {
+		httpx.Error(w, domain.ErrUnauthenticated)
+		return
+	}
+	if err := c.svc.DeclineInvite(r.Context(), actorID, chi.URLParam(r, "groupID")); err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (c *GroupController) Join(w http.ResponseWriter, r *http.Request) {

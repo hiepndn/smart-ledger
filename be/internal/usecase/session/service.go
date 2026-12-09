@@ -239,6 +239,9 @@ func (s *Service) validateExpenseInput(ctx context.Context, groupID string, in A
 	}
 	inGroup := map[string]struct{}{}
 	for _, m := range members {
+		if !m.IsActive() {
+			continue
+		}
 		inGroup[m.ID] = struct{}{}
 	}
 	if _, ok := inGroup[in.PaidByMemberID]; !ok {

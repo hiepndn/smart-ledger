@@ -7,6 +7,7 @@ type MemberResponse struct {
 	UserID      string  `json:"userId"`
 	Nickname    string  `json:"nickname"`
 	Role        string  `json:"role"`
+	Status      string  `json:"status"`
 	IsMe        bool    `json:"isMe"`
 	BankBin     *string `json:"bankBin"`
 	AccountNo   *string `json:"accountNo"`
@@ -36,6 +37,7 @@ func MemberFromProfile(p domain.MemberProfile, actorID string, qrURL string) Mem
 		UserID:      p.UserID,
 		Nickname:    p.Nickname,
 		Role:        string(p.Role),
+		Status:      string(p.Status),
 		IsMe:        p.UserID == actorID,
 		BankBin:     p.BankBin,
 		AccountNo:   p.AccountNo,

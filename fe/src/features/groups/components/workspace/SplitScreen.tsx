@@ -22,10 +22,11 @@ import { ExpenseForm } from './ExpenseForm'
 import { ExpenseList } from './ExpenseList'
 import { SessionCard } from './SessionCard'
 import { SettlementPanel } from './SettlementPanel'
-import type { GroupWorkspaceContext } from './workspace-context'
+import { activeMembers, type GroupWorkspaceContext } from './workspace-context'
 
 export function SplitScreen() {
   const { group, groupId, members, sessions } = useOutletContext<GroupWorkspaceContext>()
+  const splitMembers = activeMembers(members)
   const queryClient = useQueryClient()
   const [activeId, setActiveId] = useState(sessions[0]?.id ?? '')
   const [pane, setPane] = useState<'entry' | 'settle'>('entry')
@@ -227,7 +228,7 @@ export function SplitScreen() {
             <ExpenseForm
               groupId={groupId}
               sessionId={active.id}
-              members={members}
+              members={splitMembers}
               nextIndex={(snap?.expenseCount ?? active.expenseCount) + 1}
               locked={expensesLocked}
               lockReason={expensesLockReason}
@@ -243,7 +244,7 @@ export function SplitScreen() {
                 groupId={groupId}
                 sessionId={active.id}
                 expenses={snap.expenses}
-                members={members}
+                members={splitMembers}
                 locked={expensesLocked}
                 onUpdated={applySnap}
                 onEdit={(expense) => {
@@ -259,7 +260,7 @@ export function SplitScreen() {
             {snapQuery.isLoading ? (
               <p className="text-sm text-on-surface-variant">Đang tải bảng đối soát…</p>
             ) : snap ? (
-              <SettlementPanel groupId={groupId} members={members} snap={snap} onUpdated={applySnap} />
+              <SettlementPanel groupId={groupId} members={splitMembers} snap={snap} onUpdated={applySnap} />
             ) : (
               <p className="text-sm text-on-surface-variant">Chọn một buổi chơi để xem đối soát.</p>
             )}

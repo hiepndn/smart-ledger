@@ -8,6 +8,10 @@ CREATE UNIQUE INDEX idx_group_members_active_user
   ON group_members (group_id, user_id)
   WHERE deleted_at IS NULL;
 
+CREATE INDEX idx_group_members_group_status
+  ON group_members (group_id, status)
+  WHERE deleted_at IS NULL;
+
 CREATE INDEX idx_expenses_session_active
   ON expenses (session_id)
   WHERE deleted_at IS NULL;

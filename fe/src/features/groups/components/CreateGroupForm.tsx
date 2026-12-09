@@ -75,7 +75,7 @@ export function CreateGroupForm() {
       if (failed.length > 0) {
         navigate(routes.groupInfo(group.id), {
           replace: true,
-          state: { addMemberWarning: `Không thêm được: ${failed.map((u) => `@${u}`).join(', ')}` },
+          state: { addMemberWarning: `Không gửi được lời mời: ${failed.map((u) => `@${u}`).join(', ')}` },
         })
         return
       }
@@ -128,10 +128,10 @@ export function CreateGroupForm() {
 
       <div>
         <label className="text-[13px] font-medium text-on-surface" htmlFor="create-group-members">
-          Thêm thành viên nhanh
+          Mời thành viên
         </label>
         <p className="mt-1 text-xs text-on-surface-variant">
-          Nhập @username (đã có tài khoản). Enter để thêm nhiều người.
+          Nhập @username. Họ nhận thông báo và phải đồng ý mới vào nhóm.
         </p>
         {usernames.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-1.5">

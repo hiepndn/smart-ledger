@@ -22,7 +22,7 @@ import { Button } from '@/shared/ui/Button'
 import { SelectField } from '@/shared/ui/SelectField'
 import { VietQRCanvas } from '@/shared/ui/VietQRCanvas'
 
-import type { GroupWorkspaceContext } from './workspace-context'
+import { activeMembers, type GroupWorkspaceContext } from './workspace-context'
 
 const CATEGORIES: Array<StorageCategory | 'ALL'> = ['ALL', 'RECEIPT', 'TRANSFER_PROOF', 'MISC']
 
@@ -83,10 +83,11 @@ export function StorageScreen() {
   })
 
   const grouped = useMemo(() => groupFilesBySession(files, sessions), [files, sessions])
-  const withQr = members.filter((m) => m.qrUrl || m.accountNo)
+  const liveMembers = activeMembers(members)
+  const withQr = liveMembers.filter((m) => m.qrUrl || m.accountNo)
   const qrCount = withQr.length
   const otherCount = allFiles.length
-  const meAdmin = members.some((m) => m.isMe && m.role === 'ADMIN')
+  const meAdmin = liveMembers.some((m) => m.isMe && m.role === 'ADMIN')
 
   async function copyStk(id: string, member: MemberDTO) {
     if (!member.accountNo) return
@@ -189,13 +190,13 @@ export function StorageScreen() {
             Thư mục: QR chuyển tiền ({qrCount})
           </h2>
           <p className="text-xs text-on-surface-variant min-[900px]:hidden">Chạm để xem mã QR</p>
-          {members.length === 0 ? (
+          {liveMembers.length === 0 ? (
             <p className="rounded-2xl bg-surface-lowest p-4 text-sm text-on-surface-variant ring-1 ring-outline-variant/70">
               Chưa có thành viên.
             </p>
           ) : (
             <ul className="space-y-2">
-              {members.map((m) => {
+              {liveMembers.map((m) => {
                 const canPreview = memberHasQr(m)
                 const rowClass =
                   'flex w-full items-center gap-3 rounded-2xl bg-surface-lowest p-3 text-left ring-1 ring-outline-variant/70'

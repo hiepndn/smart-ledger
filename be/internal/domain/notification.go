@@ -10,6 +10,7 @@ const (
 	NotificationTypeSettlementPaid   NotificationType = "SETTLEMENT_CONFIRMED"
 	NotificationTypeDebtReminder     NotificationType = "DEBT_REMINDER"
 	NotificationTypeMemberJoined     NotificationType = "MEMBER_JOINED"
+	NotificationTypeGroupInvite      NotificationType = "GROUP_INVITE"
 	NotificationTypeMention          NotificationType = "MENTION"
 )
 

@@ -17,7 +17,10 @@ import {
   formatTypingLabel,
   useTypingStore,
 } from '@/features/discussion/stores/typing-store'
-import type { GroupWorkspaceContext } from '@/features/groups/components/workspace/workspace-context'
+import {
+  activeMembers,
+  type GroupWorkspaceContext,
+} from '@/features/groups/components/workspace/workspace-context'
 import { useKeyboardInset } from '@/shared/hooks/useKeyboardInset'
 import { queryKeys } from '@/shared/api/query-keys'
 import { useUiStore } from '@/shared/stores/ui-store'
@@ -27,6 +30,7 @@ import { routes } from '@/shared/config/routes'
 
 export function DiscussionPanel() {
   const { groupId, group, members } = useOutletContext<GroupWorkspaceContext>()
+  const chatMembers = activeMembers(members)
   const queryClient = useQueryClient()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const topSentinelRef = useRef<HTMLDivElement>(null)
@@ -253,7 +257,7 @@ export function DiscussionPanel() {
         }
       >
         <MentionInput
-          members={members}
+          members={chatMembers}
           myMemberId={myMemberId}
           sending={mutation.isPending}
           onSend={({ text, mentionIds }) => mutation.mutate({ body: text, mentionIds })}

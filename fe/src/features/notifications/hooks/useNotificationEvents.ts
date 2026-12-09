@@ -38,6 +38,8 @@ function titleFor(type: string, payload: NotificationDTO['payload'] | undefined)
       return 'Bạn có khoản cần chuyển'
     case 'MENTION':
       return 'Bạn được nhắc trong nhóm'
+    case 'GROUP_INVITE':
+      return 'Bạn được mời vào nhóm'
     case 'MEMBER_JOINED':
       return 'Thành viên mới'
     case 'EXPENSE_ADDED':
@@ -100,7 +102,10 @@ export function useNotificationEvents(enabled: boolean) {
       if (!data.id) return
 
       const payload = data.payload ?? {}
-      const link = asString(payload.link) || null
+      const link =
+        data.type === 'GROUP_INVITE'
+          ? routes.notifications
+          : asString(payload.link) || null
       const createdAt = asString(data.createdAt) || new Date().toISOString()
       const readAt = asString(data.readAt) || null
       const incoming: NotificationDTO = {

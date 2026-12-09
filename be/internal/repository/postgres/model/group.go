@@ -24,6 +24,7 @@ type GroupMember struct {
 	UserID           string     `gorm:"type:text;not null;index"` // unique (group_id,user_id) where active in extra.sql
 	Nickname         string     `gorm:"type:text;not null"`
 	Role             string     `gorm:"type:text;not null;default:MEMBER;check:role IN ('ADMIN','MEMBER')"`
+	Status           string     `gorm:"type:text;not null;default:ACTIVE;check:status IN ('ACTIVE','PENDING')"`
 	OverrideBankBin  *string    `gorm:"type:text"`
 	OverrideAccNo    *string    `gorm:"type:text"`
 	OverrideQRFileID *string    `gorm:"type:text"` // FK in extra.sql
