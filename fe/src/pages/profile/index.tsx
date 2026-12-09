@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useOutletContext } from 'react-router-dom'
 
 import type { AppShellContext } from '@/app/layouts/shell-context'
@@ -24,12 +25,36 @@ import { ApiError } from '@/shared/api/client'
 import { VIET_BANKS } from '@/shared/lib/banks'
 import { parseBankQrFromFile } from '@/shared/lib/parse-bank-qr'
 import { BackLink } from '@/shared/ui/BackLink'
+import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { SelectField } from '@/shared/ui/SelectField'
 import { TextField } from '@/shared/ui/TextField'
 import { initials } from '@/shared/lib/initials'
 import { routes } from '@/shared/config/routes'
+
+type PendingAction =
+  | 'resend'
+  | 'name'
+  | 'qr'
+  | 'bank'
+  | 'push-on'
+  | 'push-test'
+  | 'push-off'
+  | 'reminder'
+  | 'password'
+
+const pendingLabels: Record<PendingAction, string> = {
+  resend: 'Đang gửi email xác thực…',
+  name: 'Đang lưu tên…',
+  qr: 'Đang tải ảnh QR…',
+  bank: 'Đang lưu thông tin nhận tiền…',
+  'push-on': 'Đang bật thông báo…',
+  'push-test': 'Đang gửi thông báo thử…',
+  'push-off': 'Đang tắt thông báo…',
+  reminder: 'Đang lưu nhắc nợ…',
+  password: 'Đang đổi mật khẩu…',
+}
 
 export function ProfilePage() {
   const { me, setMe, unreadCount, signOut } = useOutletContext<AppShellContext>()
@@ -43,7 +68,7 @@ export function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [ok, setOk] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<PendingAction | null>(null)
   const [signingOut, setSigningOut] = useState(false)
   const [bankOpen, setBankOpen] = useState(false)
   const [pushOpen, setPushOpen] = useState(() => !isPushEnabledOnThisDevice())
@@ -64,6 +89,16 @@ export function ProfilePage() {
 
   function ifMounted(fn: () => void) {
     if (mountedRef.current) fn()
+  }
+
+  function begin(action: PendingAction) {
+    setError(null)
+    setOk(null)
+    flushSync(() => setPending(action))
+  }
+
+  function end(action: PendingAction) {
+    ifMounted(() => setPending((current) => (current === action ? null : current)))
   }
 
   useEffect(() => {
@@ -103,11 +138,7 @@ export function ProfilePage() {
 
   async function onSaveName(event: FormEvent) {
     event.preventDefault()
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('name')
     try {
       const next = await updateProfile({ name })
       setMe(next)
@@ -115,18 +146,14 @@ export function ProfilePage() {
     } catch (err) {
       ifMounted(() => setError(err instanceof ApiError ? err.message : 'Không lưu được.'))
     } finally {
-      ifMounted(() => setBusy(false))
+      end('name')
     }
   }
 
   async function onSaveReminder(hours: number) {
     const op = ++reminderOpRef.current
     setReminderHours(hours)
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('reminder')
     try {
       const next = await updateProfile({
         name: me.name,
@@ -162,16 +189,12 @@ export function ProfilePage() {
         setError(err instanceof ApiError ? err.message : 'Không lưu được chu kỳ nhắc nợ.')
       })
     } finally {
-      if (op === reminderOpRef.current) ifMounted(() => setBusy(false))
+      if (op === reminderOpRef.current) end('reminder')
     }
   }
 
   async function onEnablePush() {
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('push-on')
     try {
       if (needsIosHomeScreen()) {
         throw new Error('Thêm ChiaLẹ ra Màn hình chính rồi mở icon Home để bật thông báo')
@@ -187,16 +210,12 @@ export function ProfilePage() {
         void syncWebPush().then(setPushStatus)
       })
     } finally {
-      ifMounted(() => setBusy(false))
+      end('push-on')
     }
   }
 
   async function onDisablePush() {
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('push-off')
     try {
       const msg = await disableWebPush()
       ifMounted(() => {
@@ -208,16 +227,12 @@ export function ProfilePage() {
         setError(err instanceof Error ? err.message : 'Không tắt được thông báo đẩy.'),
       )
     } finally {
-      ifMounted(() => setBusy(false))
+      end('push-off')
     }
   }
 
   async function onTestPush() {
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('push-test')
     try {
       const status = await syncWebPush()
       if (status !== 'on') {
@@ -237,21 +252,18 @@ export function ProfilePage() {
     } catch (err) {
       ifMounted(() => setError(err instanceof Error ? err.message : 'Không kiểm tra được thông báo đẩy.'))
     } finally {
-      ifMounted(() => setBusy(false))
+      end('push-test')
     }
   }
 
   async function onChangePassword(event: FormEvent) {
     event.preventDefault()
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-    })
     if (newPassword !== confirmPassword) {
-      ifMounted(() => setError('Mật khẩu mới không khớp.'))
+      setError('Mật khẩu mới không khớp.')
+      setOk(null)
       return
     }
-    ifMounted(() => setBusy(true))
+    begin('password')
     try {
       await changePassword({ currentPassword, newPassword })
       ifMounted(() => {
@@ -265,17 +277,13 @@ export function ProfilePage() {
         setError(err instanceof ApiError ? err.message : 'Không đổi được mật khẩu.'),
       )
     } finally {
-      ifMounted(() => setBusy(false))
+      end('password')
     }
   }
 
   async function onSaveBank(event: FormEvent) {
     event.preventDefault()
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('bank')
     try {
       const next = await updateProfile({
         name: me.name,
@@ -293,17 +301,13 @@ export function ProfilePage() {
         setError(err instanceof ApiError ? err.message : 'Không lưu được thông tin ngân hàng.'),
       )
     } finally {
-      ifMounted(() => setBusy(false))
+      end('bank')
     }
   }
 
   async function onUploadQR(file: File | null) {
     if (!file) return
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('qr')
     try {
       let parsedNote = ''
       try {
@@ -336,16 +340,12 @@ export function ProfilePage() {
         setError(err instanceof ApiError ? err.message : 'Không tải được QR.'),
       )
     } finally {
-      ifMounted(() => setBusy(false))
+      end('qr')
     }
   }
 
   async function onResendVerification() {
-    ifMounted(() => {
-      setError(null)
-      setOk(null)
-      setBusy(true)
-    })
+    begin('resend')
     try {
       const res = await resendVerification()
       ifMounted(() => setOk(`${res.message} (dev: xem link trong log API)`))
@@ -354,7 +354,7 @@ export function ProfilePage() {
         setError(err instanceof ApiError ? err.message : 'Không gửi được email xác thực.'),
       )
     } finally {
-      ifMounted(() => setBusy(false))
+      end('resend')
     }
   }
 
@@ -413,8 +413,14 @@ export function ProfilePage() {
           <p className="text-sm text-on-warning-container">
             Email chưa xác thực. Kiểm tra hộp thư hoặc gửi lại link.
           </p>
-          <Button type="button" variant="outline" loading={busy} onClick={() => void onResendVerification()}>
-            {busy ? 'Đang gửi…' : 'Gửi lại email'}
+          <Button
+            type="button"
+            variant="outline"
+            loading={pending === 'resend'}
+            disabled={pending !== null}
+            onClick={() => void onResendVerification()}
+          >
+            {pending === 'resend' ? 'Đang gửi…' : 'Gửi lại email'}
           </Button>
         </section>
       ) : null}
@@ -432,8 +438,8 @@ export function ProfilePage() {
       >
         <h2 className="font-display text-base font-semibold text-on-surface">Tên hiển thị</h2>
         <TextField label="Họ tên" value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" variant="outline" loading={busy}>
-          {busy ? 'Đang lưu…' : 'Lưu tên'}
+        <Button type="submit" variant="outline" loading={pending === 'name'} disabled={pending !== null}>
+          {pending === 'name' ? 'Đang lưu…' : 'Lưu tên'}
         </Button>
       </form>
 
@@ -456,7 +462,7 @@ export function ProfilePage() {
         <label className="inline-flex cursor-pointer">
           <span className="inline-flex items-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">
             <SpinnerLabel
-              loading={busy}
+              loading={pending === 'qr'}
               label={me.qrUrl ? 'Đổi ảnh QR' : 'Tải ảnh QR lên'}
               loadingLabel="Đang tải ảnh…"
             />
@@ -465,7 +471,7 @@ export function ProfilePage() {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="sr-only"
-            disabled={busy}
+            disabled={pending !== null}
             onChange={(e) => void onUploadQR(e.target.files?.[0] ?? null)}
           />
         </label>
@@ -486,7 +492,7 @@ export function ProfilePage() {
             label="Ngân hàng"
             value={bankBin}
             onChange={setBankBin}
-            disabled={busy}
+            disabled={pending !== null}
             searchable
             searchPlaceholder="Tìm theo tên hoặc BIN"
             placeholder="Chọn ngân hàng"
@@ -510,8 +516,8 @@ export function ProfilePage() {
             onChange={(e) => setAccountName(e.target.value)}
             autoComplete="name"
           />
-          <Button type="submit" variant="outline" loading={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu thông tin nhận tiền'}
+          <Button type="submit" variant="outline" loading={pending === 'bank'} disabled={pending !== null}>
+            {pending === 'bank' ? 'Đang lưu…' : 'Lưu thông tin nhận tiền'}
           </Button>
         </form>
       </CollapsibleCard>
@@ -546,25 +552,35 @@ export function ProfilePage() {
             {pushStatus !== 'on' ? (
               <Button
                 type="button"
-                disabled={pushStatus === 'unsupported' || pushStatus === 'loading'}
-                loading={busy}
+                disabled={pushStatus === 'unsupported' || pushStatus === 'loading' || pending !== null}
+                loading={pending === 'push-on'}
                 onClick={() => void onEnablePush()}
               >
-                {busy ? 'Đang bật…' : 'Bật thông báo'}
+                {pending === 'push-on' ? 'Đang bật…' : 'Bật thông báo'}
               </Button>
             ) : (
-              <Button type="button" variant="outline" loading={busy} onClick={() => void onTestPush()}>
-                {busy ? 'Đang gửi…' : 'Gửi thông báo thử'}
+              <Button
+                type="button"
+                variant="outline"
+                loading={pending === 'push-test'}
+                disabled={pending !== null}
+                onClick={() => void onTestPush()}
+              >
+                {pending === 'push-test' ? 'Đang gửi…' : 'Gửi thông báo thử'}
               </Button>
             )}
             {pushStatus === 'on' ? (
               <button
                 type="button"
-                disabled={busy}
+                disabled={pending !== null}
                 onClick={() => void onDisablePush()}
                 className="text-xs font-medium text-on-surface-variant underline-offset-2 hover:text-primary hover:underline disabled:opacity-50"
               >
-                <SpinnerLabel loading={busy} label="Tắt trên máy này" loadingLabel="Đang tắt…" />
+                <SpinnerLabel
+                  loading={pending === 'push-off'}
+                  label="Tắt trên máy này"
+                  loadingLabel="Đang tắt…"
+                />
               </button>
             ) : null}
           </div>
@@ -585,7 +601,7 @@ export function ProfilePage() {
           <SelectField
             label="Chu kỳ nhắc"
             value={String(reminderHours)}
-            disabled={busy}
+            disabled={pending !== null}
             onChange={(v) => void onSaveReminder(Number(v))}
             options={debtReminderOptions.map((opt) => ({
               value: String(opt.value),
@@ -625,8 +641,8 @@ export function ProfilePage() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
             />
-            <Button type="submit" variant="outline" loading={busy}>
-              {busy ? 'Đang đổi…' : 'Đổi mật khẩu'}
+            <Button type="submit" variant="outline" loading={pending === 'password'} disabled={pending !== null}>
+              {pending === 'password' ? 'Đang đổi…' : 'Đổi mật khẩu'}
             </Button>
           </form>
         </CollapsibleCard>
@@ -646,6 +662,7 @@ export function ProfilePage() {
           type="button"
           variant="outline"
           loading={signingOut}
+          disabled={pending !== null}
           onClick={() => {
             setSigningOut(true)
             void signOut()
@@ -654,6 +671,7 @@ export function ProfilePage() {
           {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
         </Button>
       </div>
+      {pending ? <BusyOverlay label={pendingLabels[pending]} /> : null}
     </div>
   )
 }

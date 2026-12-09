@@ -64,11 +64,11 @@ export function Button({
   const { disabled, type, ...buttonProps } = rest as ButtonAsButton
   return (
     <button
+      {...buttonProps}
       type={type ?? 'button'}
       className={classes}
       aria-busy={loading || undefined}
       disabled={disabled || loading}
-      {...buttonProps}
     >
       {loading ? <Spinner className={size === 'lg' ? 'size-4' : 'size-3.5'} /> : null}
       {children}
