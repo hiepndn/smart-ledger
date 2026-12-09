@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 
 type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & {
   label: string
@@ -6,6 +6,7 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> &
   error?: string
   leading?: ReactNode
   trailing?: ReactNode
+  ref?: Ref<HTMLInputElement>
 }
 
 export function TextField({
@@ -15,6 +16,7 @@ export function TextField({
   leading,
   trailing,
   id,
+  ref,
   ...input
 }: TextFieldProps) {
   const autoId = useId()
@@ -36,6 +38,7 @@ export function TextField({
         {leading ? <span className="text-on-surface-variant">{leading}</span> : null}
         <input
           id={inputId}
+          ref={ref}
           className="min-w-0 flex-1 bg-transparent text-base text-on-surface outline-none placeholder:text-outline disabled:text-on-surface-variant min-[900px]:text-sm"
           {...input}
         />

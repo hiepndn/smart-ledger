@@ -1,10 +1,11 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api/client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
+import { useVisualViewportBox } from '@/shared/hooks/useKeyboardInset'
 import { BackLink } from '@/shared/ui/BackLink'
 import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
@@ -297,17 +298,32 @@ function CreateSessionSheet({
   onSubmit: (event: FormEvent) => void
 }) {
   const titleId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const viewport = useVisualViewportBox()
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      className="fixed z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      style={{
+        top: viewport.top,
+        left: viewport.left,
+        width: viewport.width,
+        height: viewport.height,
+      }}
       role="dialog"
       aria-modal
       aria-labelledby={titleId}
       onClick={busy ? undefined : onClose}
     >
       <form
-        className="w-full max-w-md rounded-t-3xl bg-surface-lowest p-5 shadow-card sm:rounded-3xl"
+        className="w-full max-w-md rounded-t-3xl bg-surface-lowest p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-card sm:rounded-3xl sm:pb-5"
         onClick={(e) => e.stopPropagation()}
         onSubmit={onSubmit}
       >
@@ -330,9 +346,10 @@ function CreateSessionSheet({
 
         <div className="mt-4">
           <TextField
+            ref={inputRef}
             label="Tên buổi"
             autoComplete="off"
-            autoFocus
+            enterKeyHint="done"
             value={title}
             disabled={busy}
             onChange={(e) => onTitleChange(e.target.value)}
