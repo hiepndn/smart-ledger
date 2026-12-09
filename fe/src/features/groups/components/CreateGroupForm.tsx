@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { ApiError } from '@/shared/api/client'
 import { addMemberByUsername } from '@/features/members/api/members'
+import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
 import { TextField } from '@/shared/ui/TextField'
 import { formatDong } from '@/shared/lib/money'
@@ -87,11 +88,13 @@ export function CreateGroupForm() {
   }
 
   return (
-    <form className="space-y-5" onSubmit={(e) => void onSubmit(e)} noValidate>
+    <form className="space-y-5" onSubmit={(e) => void onSubmit(e)} noValidate aria-busy={submitting}>
+      {submitting ? <BusyOverlay label="Đang tạo nhóm…" /> : null}
       <TextField
         label="Tên nhóm"
         autoComplete="off"
         value={name}
+        disabled={submitting}
         onChange={(e) => setName(e.target.value)}
         error={fieldError ?? undefined}
       />
@@ -108,6 +111,7 @@ export function CreateGroupForm() {
               <button
                 key={unit}
                 type="button"
+                disabled={submitting}
                 onClick={() => setRoundingUnit(unit)}
                 className={`h-10 rounded-full px-3.5 text-sm font-medium transition-colors duration-100 ${
                   active
@@ -135,6 +139,7 @@ export function CreateGroupForm() {
               <li key={u}>
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => setUsernames((prev) => prev.filter((x) => x !== u))}
                   className="inline-flex items-center gap-1 rounded-full bg-surface-high px-2.5 py-1 text-xs font-medium text-on-surface"
                 >
@@ -149,6 +154,7 @@ export function CreateGroupForm() {
           <input
             id="create-group-members"
             value={memberInput}
+            disabled={submitting}
             onChange={(e) => setMemberInput(e.target.value)}
             onKeyDown={onMemberKeyDown}
             onBlur={() => {
@@ -162,7 +168,7 @@ export function CreateGroupForm() {
           <Button
             type="button"
             variant="outline"
-            disabled={!normalizeUsername(memberInput)}
+            disabled={submitting || !normalizeUsername(memberInput)}
             onClick={() => addUsernameChip(memberInput)}
           >
             Thêm
@@ -180,9 +186,15 @@ export function CreateGroupForm() {
         <Button type="submit" size="lg" className="w-full" disabled={submitting}>
           {submitting ? 'Đang tạo…' : 'Tạo nhóm'}
         </Button>
-        <Button to={routes.home} variant="ghost" size="lg" className="w-full">
-          Hủy
-        </Button>
+        {submitting ? (
+          <Button type="button" variant="ghost" size="lg" className="w-full" disabled>
+            Hủy
+          </Button>
+        ) : (
+          <Button to={routes.home} variant="ghost" size="lg" className="w-full">
+            Hủy
+          </Button>
+        )}
       </div>
     </form>
   )

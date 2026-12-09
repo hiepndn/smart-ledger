@@ -11,13 +11,16 @@ import {
   type StorageCategory,
   type StorageFileDTO,
 } from '@/features/storage'
+import type { MemberDTO } from '@/features/members/api/members'
 import { ApiError } from '@/shared/api/client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { routes } from '@/shared/config/routes'
+import { bankNameByBin } from '@/shared/lib/banks'
+import { initials } from '@/shared/lib/initials'
 import { BackLink } from '@/shared/ui/BackLink'
 import { Button } from '@/shared/ui/Button'
 import { SelectField } from '@/shared/ui/SelectField'
-import { initials } from '@/shared/lib/initials'
-import { routes } from '@/shared/config/routes'
+import { VietQRCanvas } from '@/shared/ui/VietQRCanvas'
 
 import type { GroupWorkspaceContext } from './workspace-context'
 
@@ -34,6 +37,7 @@ export function StorageScreen() {
   const [uploadCategory, setUploadCategory] = useState<StorageCategory>('RECEIPT')
   const [uploadSessionId, setUploadSessionId] = useState('')
   const [preview, setPreview] = useState<StorageFileDTO | null>(null)
+  const [qrMember, setQrMember] = useState<MemberDTO | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -84,7 +88,7 @@ export function StorageScreen() {
   const otherCount = allFiles.length
   const meAdmin = members.some((m) => m.isMe && m.role === 'ADMIN')
 
-  async function copyStk(id: string, member: (typeof members)[number]) {
+  async function copyStk(id: string, member: MemberDTO) {
     if (!member.accountNo) return
     const lines = [
       member.bankBin ? `BIN: ${member.bankBin}` : null,
@@ -184,47 +188,31 @@ export function StorageScreen() {
           <h2 className="hidden font-display text-sm font-semibold text-on-surface min-[900px]:flex">
             Thư mục: QR chuyển tiền ({qrCount})
           </h2>
-          <p className="text-xs text-on-surface-variant min-[900px]:hidden">Chạm để sao chép STK</p>
+          <p className="text-xs text-on-surface-variant min-[900px]:hidden">Chạm để xem mã QR</p>
           {members.length === 0 ? (
             <p className="rounded-2xl bg-surface-lowest p-4 text-sm text-on-surface-variant ring-1 ring-outline-variant/70">
               Chưa có thành viên.
             </p>
           ) : (
             <ul className="space-y-2">
-              {members.map((m) => (
-                <li
-                  key={m.id}
-                  className="flex items-center gap-3 rounded-2xl bg-surface-lowest p-3 ring-1 ring-outline-variant/70"
-                >
-                  <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-high text-xs font-semibold text-on-surface-variant">
-                    {m.qrUrl ? (
-                      <img src={m.qrUrl} alt={`QR ${m.nickname}`} className="size-full object-cover" />
-                    ) : m.accountNo ? (
-                      <QrGlyph />
+              {members.map((m) => {
+                const canPreview = memberHasQr(m)
+                const rowClass =
+                  'flex w-full items-center gap-3 rounded-2xl bg-surface-lowest p-3 text-left ring-1 ring-outline-variant/70'
+                return (
+                  <li key={m.id}>
+                    {canPreview ? (
+                      <button type="button" onClick={() => setQrMember(m)} className={rowClass}>
+                        <MemberQrRow member={m} />
+                      </button>
                     ) : (
-                      initials(m.nickname)
+                      <div className={rowClass}>
+                        <MemberQrRow member={m} />
+                      </div>
                     )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-on-surface">
-                      {m.nickname}
-                      {m.isMe ? ' (Bạn)' : ''}
-                    </p>
-                    <p className="truncate text-xs text-on-surface-variant">
-                      {m.qrUrl ? 'Đã có QR nhận tiền' : m.accountNo ? m.accountNo : 'Chưa có QR'}
-                    </p>
-                  </div>
-                  {m.accountNo ? (
-                    <button
-                      type="button"
-                      onClick={() => void copyStk(m.id, m)}
-                      className="shrink-0 rounded-full bg-surface-variant px-3 py-1.5 text-[11px] font-semibold text-primary"
-                    >
-                      {copied === m.id ? 'Đã chép' : 'Chép STK'}
-                    </button>
-                  ) : null}
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
           )}
           {withQr.length === 0 && members.length > 0 ? (
@@ -332,6 +320,15 @@ export function StorageScreen() {
         </section>
       </div>
 
+      {qrMember ? (
+        <MemberQrSheet
+          member={qrMember}
+          copied={copied === qrMember.id}
+          onCopy={() => void copyStk(qrMember.id, qrMember)}
+          onClose={() => setQrMember(null)}
+        />
+      ) : null}
+
       {preview ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -373,6 +370,145 @@ export function StorageScreen() {
           </div>
         </div>
       ) : null}
+    </div>
+  )
+}
+
+function memberHasQr(m: MemberDTO) {
+  return Boolean(m.qrUrl) || Boolean(m.bankBin && m.accountNo)
+}
+
+function MemberQrRow({ member: m }: { member: MemberDTO }) {
+  return (
+    <>
+      <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-high text-xs font-semibold text-on-surface-variant">
+        {m.qrUrl ? (
+          <img src={m.qrUrl} alt="" className="size-full object-cover" />
+        ) : m.accountNo ? (
+          <QrGlyph />
+        ) : (
+          initials(m.nickname)
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-on-surface">
+          {m.nickname}
+          {m.isMe ? ' (Bạn)' : ''}
+        </p>
+        <p className="truncate text-xs text-on-surface-variant">
+          {memberHasQr(m) ? 'Bấm để xem QR nhận tiền' : m.accountNo ? m.accountNo : 'Chưa có QR'}
+        </p>
+      </div>
+      {memberHasQr(m) ? (
+        <span className="shrink-0 rounded-full bg-surface-variant px-3 py-1.5 text-[11px] font-semibold text-primary">
+          Xem QR
+        </span>
+      ) : null}
+    </>
+  )
+}
+
+function MemberQrSheet({
+  member,
+  copied,
+  onCopy,
+  onClose,
+}: {
+  member: MemberDTO
+  copied: boolean
+  onCopy: () => void
+  onClose: () => void
+}) {
+  const canDynamic = Boolean(member.bankBin && member.accountNo)
+  const bankName = bankNameByBin(member.bankBin)
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal
+      aria-labelledby="member-qr-title"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[92dvh] w-full max-w-md overflow-auto rounded-t-3xl bg-surface-lowest p-5 shadow-card sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="member-qr-title" className="font-display text-lg font-bold text-on-surface">
+              QR {member.nickname}
+              {member.isMe ? ' (Bạn)' : ''}
+            </h2>
+            <p className="mt-0.5 text-sm text-on-surface-variant">Quét để chuyển khoản</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-surface-high px-3 py-1 text-xs font-semibold text-on-surface"
+          >
+            Đóng
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-col items-center gap-2">
+          {canDynamic && member.bankBin && member.accountNo ? (
+            <>
+              <VietQRCanvas
+                input={{
+                  bankBin: member.bankBin,
+                  accountNo: member.accountNo,
+                  accountName: member.accountName,
+                }}
+                size={240}
+                className="rounded-xl bg-white ring-1 ring-outline-variant/50"
+              />
+              <p className="text-center text-[11px] text-on-surface-variant">VietQR · nhập số tiền trên app ngân hàng</p>
+            </>
+          ) : member.qrUrl ? (
+            <>
+              <img
+                src={member.qrUrl}
+                alt={`QR ${member.nickname}`}
+                className="size-60 rounded-xl bg-white object-contain p-2 ring-1 ring-outline-variant/50"
+              />
+              <p className="text-center text-[11px] text-on-surface-variant">Ảnh QR đã tải lên</p>
+            </>
+          ) : null}
+        </div>
+
+        {member.accountNo ? (
+          <dl className="mt-4 space-y-1.5 rounded-xl bg-surface-low px-3 py-3 text-sm ring-1 ring-outline-variant/50">
+            {bankName ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-on-surface-variant">Ngân hàng</dt>
+                <dd className="font-medium text-on-surface">{bankName}</dd>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3">
+              <dt className="text-on-surface-variant">STK</dt>
+              <dd className="font-mono font-medium text-on-surface">{member.accountNo}</dd>
+            </div>
+            {member.accountName ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-on-surface-variant">Tên</dt>
+                <dd className="font-medium text-on-surface">{member.accountName}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {member.accountNo ? (
+            <Button type="button" variant="outline" onClick={onCopy}>
+              {copied ? 'Đã chép STK' : 'Chép STK'}
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

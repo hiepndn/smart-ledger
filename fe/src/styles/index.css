@@ -163,3 +163,16 @@ html::-webkit-scrollbar-corner {
   animation: chial-toast-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
+@keyframes chial-loading-bar {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(380%);
+  }
+}
+
+.chial-loading-bar {
+  animation: chial-loading-bar 1.05s ease-in-out infinite;
+}
+

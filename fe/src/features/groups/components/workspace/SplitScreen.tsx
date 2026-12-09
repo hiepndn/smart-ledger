@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -6,7 +6,9 @@ import { ApiError } from '@/shared/api/client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
+import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
+import { TextField } from '@/shared/ui/TextField'
 import {
   createSession,
   getSession,
@@ -26,6 +28,8 @@ export function SplitScreen() {
   const [activeId, setActiveId] = useState(sessions[0]?.id ?? '')
   const [pane, setPane] = useState<'entry' | 'settle'>('entry')
   const [creating, setCreating] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createTitle, setCreateTitle] = useState('Hôm nay')
   const [createError, setCreateError] = useState<string | null>(null)
   const [editingExpense, setEditingExpense] = useState<ExpenseDTO | null>(null)
 
@@ -62,16 +66,30 @@ export function SplitScreen() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) })
   }
 
-  async function onCreateSession() {
-    const named = window.prompt('Tên buổi chơi', 'Hôm nay')
-    if (named === null) return
+  function openCreateSession() {
+    if (creating) return
+    setCreateTitle('Hôm nay')
+    setCreateError(null)
+    setCreateOpen(true)
+  }
+
+  function closeCreateSession() {
+    if (creating) return
+    setCreateOpen(false)
+    setCreateError(null)
+  }
+
+  async function onCreateSession(event: FormEvent) {
+    event.preventDefault()
+    const named = createTitle.trim() || 'Hôm nay'
     setCreateError(null)
     setCreating(true)
     try {
-      const created = await createSession(groupId, named.trim() || 'Hôm nay')
+      const created = await createSession(groupId, named)
       await queryClient.invalidateQueries({ queryKey: queryKeys.sessions(groupId) })
       setActiveId(created.id)
       setPane('entry')
+      setCreateOpen(false)
     } catch (err) {
       setCreateError(err instanceof ApiError ? err.message : 'Không tạo được buổi chơi.')
     } finally {
@@ -120,7 +138,7 @@ export function SplitScreen() {
           <Button to={routes.groupInfo(groupId)} replace variant="outline">
             Thông tin nhóm ({group.memberCount})
           </Button>
-          <Button onClick={() => void onCreateSession()} disabled={creating}>
+          <Button onClick={openCreateSession} disabled={creating}>
             {creating ? 'Đang tạo…' : 'Tạo buổi chơi mới'}
           </Button>
         </div>
@@ -151,15 +169,15 @@ export function SplitScreen() {
         <p className="text-xs font-medium text-on-surface-variant">Phân tách theo buổi đi chơi</p>
         <button
           type="button"
-          onClick={() => void onCreateSession()}
+          onClick={openCreateSession}
           disabled={creating}
-          className="text-xs font-semibold text-primary"
+          className="text-xs font-semibold text-primary disabled:opacity-50"
         >
-          + Tạo buổi mới
+          {creating ? 'Đang tạo…' : '+ Tạo buổi mới'}
         </button>
       </div>
 
-      {createError ? (
+      {createError && !createOpen ? (
         <p className="mt-3 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">
           {createError}
         </p>
@@ -168,8 +186,8 @@ export function SplitScreen() {
       {sessions.length === 0 ? (
         <div className="mt-4 rounded-2xl bg-surface-lowest p-6 text-center ring-1 ring-outline-variant/70">
           <p className="text-sm text-on-surface-variant">Chưa có buổi chơi. Tạo buổi đầu để bắt đầu chia tiền.</p>
-          <Button className="mt-4" onClick={() => void onCreateSession()} disabled={creating}>
-            Tạo buổi chơi mới
+          <Button className="mt-4" onClick={openCreateSession} disabled={creating}>
+            {creating ? 'Đang tạo…' : 'Tạo buổi chơi mới'}
           </Button>
         </div>
       ) : (
@@ -246,6 +264,93 @@ export function SplitScreen() {
           </div>
         </div>
       ) : null}
+
+      {createOpen ? (
+        <CreateSessionSheet
+          title={createTitle}
+          error={createError}
+          busy={creating}
+          onTitleChange={setCreateTitle}
+          onClose={closeCreateSession}
+          onSubmit={(e) => void onCreateSession(e)}
+        />
+      ) : null}
+      {creating ? <BusyOverlay label="Đang tạo buổi chơi…" /> : null}
+    </div>
+  )
+}
+
+function CreateSessionSheet({
+  title,
+  error,
+  busy,
+  onTitleChange,
+  onClose,
+  onSubmit,
+}: {
+  title: string
+  error: string | null
+  busy: boolean
+  onTitleChange: (value: string) => void
+  onClose: () => void
+  onSubmit: (event: FormEvent) => void
+}) {
+  const titleId = useId()
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal
+      aria-labelledby={titleId}
+      onClick={busy ? undefined : onClose}
+    >
+      <form
+        className="w-full max-w-md rounded-t-3xl bg-surface-lowest p-5 shadow-card sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={onSubmit}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id={titleId} className="font-display text-lg font-bold text-on-surface">
+              Tên buổi chơi
+            </h2>
+            <p className="mt-0.5 text-sm text-on-surface-variant">Đặt tên rồi mới tạo — không thoát ra màn hình trống.</p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="rounded-full bg-surface-high px-3 py-1 text-xs font-semibold text-on-surface disabled:opacity-40"
+          >
+            Huỷ
+          </button>
+        </div>
+
+        <div className="mt-4">
+          <TextField
+            label="Tên buổi"
+            autoComplete="off"
+            autoFocus
+            value={title}
+            disabled={busy}
+            onChange={(e) => onTitleChange(e.target.value)}
+          />
+        </div>
+
+        {error ? (
+          <p className="mt-3 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">{error}</p>
+        ) : null}
+
+        <div className="mt-4 flex gap-2">
+          <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" className="flex-1" disabled={busy}>
+            {busy ? 'Đang tạo…' : 'Tạo buổi'}
+          </Button>
+        </div>
+      </form>
     </div>
   )
 }

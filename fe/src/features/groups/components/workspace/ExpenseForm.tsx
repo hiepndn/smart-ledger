@@ -54,16 +54,27 @@ export function ExpenseForm({
   const [receiptFileId, setReceiptFileId] = useState<string | null>(null)
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const [receiptBusy, setReceiptBusy] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(Boolean(editing))
 
   useEffect(() => {
     if (members.length === 0) return
     if (editing) return
-    setSelected((prev) => (prev.size === 0 ? new Set(members.map((m) => m.id)) : prev))
+    setSelected((prev) => {
+      if (prev.size === 0) return new Set(members.map((m) => m.id))
+      const newcomers = members.filter((m) => !prev.has(m.id))
+      if (newcomers.length === 0) return prev
+      const hadEveryone = prev.size >= members.length - newcomers.length
+      if (!hadEveryone) return prev
+      const next = new Set(prev)
+      for (const m of newcomers) next.add(m.id)
+      return next
+    })
     setPaidBy((prev) => prev || me?.id || members[0].id)
   }, [members, me, editing])
 
   useEffect(() => {
     if (!editing) return
+    setSplitOpen(true)
     setTitle(editing.title)
     setAmountText(formatDongInput(String(editing.amount)))
     setPaidBy(editing.paidByMemberId)
@@ -89,6 +100,17 @@ export function ExpenseForm({
 
   const amount = parseVndInput(amountText) ?? 0
   const selectedIds = members.filter((m) => selected.has(m.id)).map((m) => m.id)
+  const originalSplitIds = useMemo(
+    () => new Set(editing?.splits.map((s) => s.memberId) ?? []),
+    [editing],
+  )
+  const lateJoiners = editing ? members.filter((m) => !originalSplitIds.has(m.id)) : []
+  const splitSummary =
+    splitType === 'EQUAL'
+      ? `Chia đều ${selected.size}/${members.length} người`
+      : splitType === 'PERCENT'
+        ? `Theo % · ${selected.size} người`
+        : `Theo giá · ${selected.size} người`
 
   const equalShares = useMemo(() => {
     const n = selectedIds.length
@@ -119,6 +141,7 @@ export function ExpenseForm({
     setReceiptFileId(null)
     setReceiptPreview(null)
     setError(null)
+    setSplitOpen(false)
   }
 
   async function onPickReceipt(file: File | null) {
@@ -233,6 +256,9 @@ export function ExpenseForm({
           {editing ? 'Đang sửa' : `Khoản #${nextIndex}`}
         </span>
       </div>
+      <p className="mt-1 text-xs text-on-surface-variant">
+        Nhập tiền trước cũng được — khi có người vào nhóm sau, sửa khoản để chia lại.
+      </p>
 
       {locked && lockReason ? (
         <p className="mt-3 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">
@@ -316,6 +342,30 @@ export function ExpenseForm({
         ) : null}
       </div>
 
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={() => setSplitOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-3 rounded-xl bg-surface-low px-3 py-2.5 text-left ring-1 ring-outline-variant/50"
+        >
+          <span>
+            <span className="block text-[13px] font-medium text-on-surface">Ai chia</span>
+            <span className="block text-[11px] text-on-surface-variant">{splitSummary} · có thể sửa sau</span>
+          </span>
+          <span className="text-xs font-semibold text-primary">{splitOpen ? 'Thu gọn' : 'Chỉnh'}</span>
+        </button>
+      </div>
+
+      {lateJoiners.length > 0 ? (
+        <p className="mt-3 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">
+          {lateJoiners.length} người vào nhóm sau khoản này
+          {lateJoiners.length <= 3 ? ` (${lateJoiners.map((m) => m.nickname).join(', ')})` : ''}. Bấm
+          “Chọn tất cả” rồi cập nhật để chia đều lại.
+        </p>
+      ) : null}
+
+      {splitOpen ? (
+        <>
       <fieldset className="mt-4">
         <legend className="text-[13px] font-medium text-on-surface">Cách chia</legend>
         <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-surface-high p-1">
@@ -355,6 +405,7 @@ export function ExpenseForm({
       <ul className="mt-2 divide-y divide-outline-variant/50">
         {members.map((m) => {
           const on = selected.has(m.id)
+          const isLate = Boolean(editing) && !originalSplitIds.has(m.id)
           let share = 0
           if (on && splitType === 'EQUAL') share = equalShares[m.id] ?? 0
           if (on && splitType === 'EXACT') share = parseVndInput(exacts[m.id] || '') ?? 0
@@ -368,9 +419,14 @@ export function ExpenseForm({
                   onChange={() => toggle(m.id)}
                   className="size-4 accent-primary"
                 />
-                <span className="truncate text-sm text-on-surface">
+                <span className="min-w-0 truncate text-sm text-on-surface">
                   {m.nickname}
                   {m.isMe ? ' (Bạn)' : ''}
+                  {isLate ? (
+                    <span className="ml-1.5 rounded-full bg-warning-container px-1.5 py-0.5 text-[10px] font-semibold text-on-warning-container">
+                      Mới
+                    </span>
+                  ) : null}
                 </span>
               </label>
               {splitType === 'PERCENT' && on ? (
@@ -400,6 +456,8 @@ export function ExpenseForm({
           )
         })}
       </ul>
+        </>
+      ) : null}
 
       {error ? (
         <p className="mt-3 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">

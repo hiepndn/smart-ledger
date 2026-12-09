@@ -4,6 +4,7 @@ import { ApiError } from '@/shared/api/client'
 import type { MemberDTO } from '@/features/members/api/members'
 import {
   deleteExpense,
+  updateExpense,
   type ExpenseDTO,
   type SessionSnapshotDTO,
 } from '@/features/sessions/api/sessions'
@@ -31,6 +32,26 @@ export function ExpenseList({
   const [error, setError] = useState<string | null>(null)
 
   const nameOf = (memberId: string) => members.find((m) => m.id === memberId)?.nickname ?? '—'
+
+  async function onResplitAll(expense: ExpenseDTO) {
+    setError(null)
+    setBusyId(expense.id)
+    try {
+      const snap = await updateExpense(groupId, sessionId, expense.id, {
+        title: expense.title,
+        amount: expense.amount,
+        paidByMemberId: expense.paidByMemberId,
+        splitType: 'EQUAL',
+        participantMemberIds: members.map((m) => m.id),
+        receiptFileId: expense.receiptFileId,
+      })
+      onUpdated(snap)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không chia lại được khoản.')
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   async function onConfirmDelete(expense: ExpenseDTO) {
     setError(null)
@@ -72,13 +93,18 @@ export function ExpenseList({
           const confirming = confirmId === e.id
           const busy = busyId === e.id
           const carryOver = e.splitType === 'CARRY_OVER'
+          const splitIds = new Set(e.splits.map((s) => s.memberId))
+          const splitCount = e.splits.length
+          const missing = members.filter((m) => !splitIds.has(m.id)).length
+          const canResplitAll =
+            !locked && !carryOver && e.splitType === 'EQUAL' && missing > 0
           const splitLabel =
             e.splitType === 'EQUAL'
-              ? 'Chia đều'
+              ? `Chia đều ${splitCount}/${members.length} người`
               : e.splitType === 'PERCENT'
-                ? 'Theo %'
+                ? `Theo % · ${splitCount} người`
                 : e.splitType === 'EXACT'
-                  ? 'Theo giá'
+                  ? `Theo giá · ${splitCount} người`
                   : 'Gộp nợ sót'
           return (
             <li key={e.id} className="py-3">
@@ -95,6 +121,20 @@ export function ExpenseList({
                   <p className="mt-0.5 text-xs text-on-surface-variant">
                     {formatDong(e.amount)} · {nameOf(e.paidByMemberId)} ứng · {splitLabel}
                   </p>
+                  {canResplitAll ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void onResplitAll(e)}
+                      className="mt-1.5 text-[11px] font-semibold text-primary"
+                    >
+                      {busy ? 'Đang chia lại…' : `Thêm ${missing} người mới · chia đều lại`}
+                    </button>
+                  ) : missing > 0 && !carryOver && !locked ? (
+                    <p className="mt-1 text-[11px] text-on-surface-variant">
+                      Thiếu người vào sau — bấm sửa để thêm vào phần chia.
+                    </p>
+                  ) : null}
                 </div>
                 {!locked && !carryOver ? (
                   <div className="flex shrink-0 items-center gap-0.5">
