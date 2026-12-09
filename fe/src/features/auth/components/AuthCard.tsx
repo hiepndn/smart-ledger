@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ApiError } from '@/shared/api/client'
+import { clearSessionCaches } from '@/shared/api/clear-session-cache'
 import { login, register } from '@/features/auth/api/session'
 import { Button } from '@/shared/ui/Button'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
@@ -21,6 +23,7 @@ const oauthErrors: Record<string, string> = {
 
 export function AuthCard() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const mode: AuthMode = params.get('mode') === 'register' ? 'register' : 'login'
 
@@ -78,12 +81,14 @@ export function AuthCard() {
       if (mode === 'login') {
         const data = loginSchema.parse({ identifier, password })
         const me = await login(data)
+        clearSessionCaches(queryClient)
         navigate(me.isAdmin ? routes.admin : routes.home)
         return
       } else {
         const data = registerSchema.parse({ name, email, username, password })
         await register(data)
       }
+      clearSessionCaches(queryClient)
       navigate(routes.home)
     } catch (error) {
       if (error instanceof ApiError) {

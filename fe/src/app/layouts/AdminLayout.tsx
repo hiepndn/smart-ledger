@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchAdminOverview } from '@/features/admin/api/admin'
 import { formatCompactCount } from '@/features/admin/lib/format'
 import { ApiError, refreshSession } from '@/shared/api/client'
+import { clearSessionCaches } from '@/shared/api/clear-session-cache'
 import { fetchMe, logout, type Me } from '@/features/auth/api/session'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
@@ -38,6 +39,8 @@ export function AdminLayout() {
       .catch((error) => {
         if (cancelled) return
         if (error instanceof ApiError && error.status === 401) {
+          clearSessionCaches(queryClient)
+          setMe(null)
           navigate(routes.login, { replace: true })
           return
         }
@@ -49,7 +52,7 @@ export function AdminLayout() {
     return () => {
       cancelled = true
     }
-  }, [navigate])
+  }, [navigate, queryClient])
 
   const overviewQuery = useQuery({
     queryKey: queryKeys.adminOverview(''),
@@ -65,6 +68,8 @@ export function AdminLayout() {
     } catch {
       // still leave
     }
+    clearSessionCaches(queryClient)
+    setMe(null)
     navigate(routes.login, { replace: true })
   }
 
@@ -83,6 +88,8 @@ export function AdminLayout() {
       setMe(user)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
+        clearSessionCaches(queryClient)
+        setMe(null)
         navigate(routes.login, { replace: true })
         return
       }

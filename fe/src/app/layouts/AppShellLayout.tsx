@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { ApiError, refreshSession } from '@/shared/api/client'
+import { clearSessionCaches } from '@/shared/api/clear-session-cache'
 import { fetchMe, logout, type Me } from '@/features/auth/api/session'
 import { UserChip } from '@/features/auth/components/UserChip'
 import {
@@ -53,6 +54,8 @@ export function AppShellLayout() {
       } catch (error) {
         if (cancelled) return
         if (error instanceof ApiError && error.status === 401) {
+          clearSessionCaches(queryClient)
+          setMe(null)
           navigate(routes.login, { replace: true })
           return
         }
@@ -67,7 +70,7 @@ export function AppShellLayout() {
     return () => {
       cancelled = true
     }
-  }, [navigate])
+  }, [navigate, queryClient])
 
   // Resume after backgrounding / bfcache — skip while initial load still running.
   useEffect(() => {
@@ -83,6 +86,8 @@ export function AppShellLayout() {
         setSessionError(false)
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
+          clearSessionCaches(queryClient)
+          setMe(null)
           navigate(routes.login, { replace: true })
         }
       } finally {
@@ -118,6 +123,8 @@ export function AppShellLayout() {
     } catch {
       // still leave
     }
+    clearSessionCaches(queryClient)
+    setMe(null)
     navigate(routes.login, { replace: true })
   }
 
@@ -133,6 +140,8 @@ export function AppShellLayout() {
       setSessionError(false)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
+        clearSessionCaches(queryClient)
+        setMe(null)
         navigate(routes.login, { replace: true })
         return
       }
@@ -165,6 +174,8 @@ export function AppShellLayout() {
                 })
                 .catch((error) => {
                   if (error instanceof ApiError && error.status === 401) {
+                    clearSessionCaches(queryClient)
+                    setMe(null)
                     navigate(routes.login, { replace: true })
                     return
                   }
