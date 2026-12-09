@@ -148,7 +148,7 @@ export function StorageScreen() {
           <h1 className="mt-2 font-display text-xl font-bold text-on-surface">Kho lưu trữ</h1>
           <p className="text-xs text-on-surface-variant">Nhóm: {group.name}</p>
         </div>
-        <Button size="md" className="shrink-0" disabled={uploadMutation.isPending} onClick={openUpload}>
+        <Button size="md" className="shrink-0" loading={uploadMutation.isPending} onClick={openUpload}>
           {uploadMutation.isPending ? 'Đang tải…' : 'Tải lên'}
         </Button>
       </header>
@@ -162,7 +162,7 @@ export function StorageScreen() {
             QR của thành viên và hóa đơn / chứng từ theo từng buổi.
           </p>
         </div>
-        <Button disabled={uploadMutation.isPending} onClick={openUpload}>
+        <Button loading={uploadMutation.isPending} onClick={openUpload}>
           {uploadMutation.isPending ? 'Đang tải…' : 'Tải hóa đơn / chứng từ'}
         </Button>
       </header>
@@ -357,7 +357,7 @@ export function StorageScreen() {
               {canDelete(preview) ? (
                 <Button
                   variant="outline"
-                  disabled={deleteMutation.isPending}
+                  loading={deleteMutation.isPending}
                   onClick={() => deleteMutation.mutate(preview.id)}
                 >
                   {deleteMutation.isPending ? 'Đang xóa…' : 'Xóa ảnh'}

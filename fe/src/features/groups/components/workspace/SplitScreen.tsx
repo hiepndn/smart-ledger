@@ -8,6 +8,7 @@ import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
 import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { TextField } from '@/shared/ui/TextField'
 import {
   createSession,
@@ -138,7 +139,7 @@ export function SplitScreen() {
           <Button to={routes.groupInfo(groupId)} replace variant="outline">
             Thông tin nhóm ({group.memberCount})
           </Button>
-          <Button onClick={openCreateSession} disabled={creating}>
+          <Button onClick={openCreateSession} loading={creating}>
             {creating ? 'Đang tạo…' : 'Tạo buổi chơi mới'}
           </Button>
         </div>
@@ -173,7 +174,7 @@ export function SplitScreen() {
           disabled={creating}
           className="text-xs font-semibold text-primary disabled:opacity-50"
         >
-          {creating ? 'Đang tạo…' : '+ Tạo buổi mới'}
+          <SpinnerLabel loading={creating} label="+ Tạo buổi mới" loadingLabel="Đang tạo…" />
         </button>
       </div>
 
@@ -186,7 +187,7 @@ export function SplitScreen() {
       {sessions.length === 0 ? (
         <div className="mt-4 rounded-2xl bg-surface-lowest p-6 text-center ring-1 ring-outline-variant/70">
           <p className="text-sm text-on-surface-variant">Chưa có buổi chơi. Tạo buổi đầu để bắt đầu chia tiền.</p>
-          <Button className="mt-4" onClick={openCreateSession} disabled={creating}>
+          <Button className="mt-4" onClick={openCreateSession} loading={creating}>
             {creating ? 'Đang tạo…' : 'Tạo buổi chơi mới'}
           </Button>
         </div>
@@ -346,7 +347,7 @@ function CreateSessionSheet({
           <Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={onClose}>
             Huỷ
           </Button>
-          <Button type="submit" className="flex-1" disabled={busy}>
+          <Button type="submit" className="flex-1" loading={busy}>
             {busy ? 'Đang tạo…' : 'Tạo buổi'}
           </Button>
         </div>

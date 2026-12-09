@@ -183,7 +183,7 @@ export function CreateGroupForm() {
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+        <Button type="submit" size="lg" className="w-full" loading={submitting}>
           {submitting ? 'Đang tạo…' : 'Tạo nhóm'}
         </Button>
         {submitting ? (

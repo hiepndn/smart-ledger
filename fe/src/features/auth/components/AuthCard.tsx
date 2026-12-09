@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/client'
 import { login, register } from '@/features/auth/api/session'
 import { Button } from '@/shared/ui/Button'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { TextField } from '@/shared/ui/TextField'
 import { routes } from '@/shared/config/routes'
 
@@ -30,6 +31,7 @@ export function AuthCard() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
   const oauthError = params.get('error')
   const resetOk = params.get('reset') === '1'
   const [formError, setFormError] = useState<string | null>(
@@ -179,7 +181,7 @@ export function AuthCard() {
           </p>
         ) : null}
 
-        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+        <Button type="submit" size="lg" className="w-full" loading={submitting}>
           {submitting
             ? 'Đang xử lý…'
             : mode === 'login' ? (
@@ -202,13 +204,19 @@ export function AuthCard() {
 
       <button
         type="button"
+        disabled={submitting || googleBusy}
         onClick={() => {
+          setGoogleBusy(true)
           window.location.href = '/auth/google'
         }}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-surface-high px-3 text-sm font-medium text-on-surface transition-colors duration-100 hover:bg-surface-highest"
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-surface-high px-3 text-sm font-medium text-on-surface transition-colors duration-100 hover:bg-surface-highest disabled:opacity-70"
       >
-        <GoogleIcon />
-        Tiếp tục với Google
+        {googleBusy ? null : <GoogleIcon />}
+        <SpinnerLabel
+          loading={googleBusy}
+          label="Tiếp tục với Google"
+          loadingLabel="Đang chuyển…"
+        />
       </button>
     </section>
   )

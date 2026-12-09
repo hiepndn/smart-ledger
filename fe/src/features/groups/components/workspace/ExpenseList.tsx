@@ -9,6 +9,7 @@ import {
   type SessionSnapshotDTO,
 } from '@/features/sessions/api/sessions'
 import { formatDong } from '@/shared/lib/money'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 
 export function ExpenseList({
   groupId,
@@ -128,7 +129,11 @@ export function ExpenseList({
                       onClick={() => void onResplitAll(e)}
                       className="mt-1.5 text-[11px] font-semibold text-primary"
                     >
-                      {busy ? 'Đang chia lại…' : `Thêm ${missing} người mới · chia đều lại`}
+                      <SpinnerLabel
+                        loading={busy && !confirming}
+                        label={`Thêm ${missing} người mới · chia đều lại`}
+                        loadingLabel="Đang chia lại…"
+                      />
                     </button>
                   ) : missing > 0 && !carryOver && !locked ? (
                     <p className="mt-1 text-[11px] text-on-surface-variant">
@@ -184,7 +189,7 @@ export function ExpenseList({
                       onClick={() => void onConfirmDelete(e)}
                       className="h-9 flex-1 rounded-lg bg-error px-3 text-sm font-semibold text-on-error"
                     >
-                      {busy ? 'Đang xoá…' : 'Xoá khoản'}
+                      <SpinnerLabel loading={busy} label="Xoá khoản" loadingLabel="Đang xoá…" />
                     </button>
                   </div>
                 </div>

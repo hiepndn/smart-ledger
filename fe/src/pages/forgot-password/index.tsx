@@ -67,7 +67,7 @@ export function ForgotPasswordPage() {
               {formError}
             </p>
           ) : null}
-          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          <Button type="submit" size="lg" className="w-full" loading={submitting}>
             {submitting ? 'Đang gửi…' : 'Gửi link đặt lại'}
           </Button>
           <p className="text-center text-xs text-on-surface-variant">

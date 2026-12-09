@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import { routes } from '@/shared/config/routes'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 
 import type { AdminUserRow } from '../model/types'
 import { AdminStatusChip } from './AdminStatusChip'
@@ -63,7 +64,11 @@ export function UsersTable({
                           onClick={() => onToggleBan(user)}
                           className="text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"
                         >
-                          {user.status === 'locked' ? 'Mở khóa' : 'Tạm khóa'}
+                          <SpinnerLabel
+                            loading={busyId === user.id}
+                            label={user.status === 'locked' ? 'Mở khóa' : 'Tạm khóa'}
+                            loadingLabel="Đang xử lý…"
+                          />
                         </button>
                       )}
                     </td>

@@ -12,6 +12,7 @@ import {
 } from '@/features/sessions/api/sessions'
 import { TransferPaySheet, type TransferPayTarget } from '@/features/settlements'
 import { formatDong, formatSignedDong, sessionHeading } from '@/shared/lib/money'
+import { Spinner, SpinnerLabel } from '@/shared/ui/Spinner'
 
 import { CarryOverSheet } from './CarryOverSheet'
 import { memberName } from './workspace-context'
@@ -36,6 +37,7 @@ export function SettlementPanel({
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [modeBusy, setModeBusy] = useState(false)
+  const [pendingMode, setPendingMode] = useState<OptimizationMode | null>(null)
   const [payTarget, setPayTarget] = useState<TransferPayTarget | null>(null)
   const [carryCandidates, setCarryCandidates] = useState<CarryOverCandidateDTO[]>([])
   const [carryOpen, setCarryOpen] = useState(false)
@@ -81,6 +83,7 @@ export function SettlementPanel({
   async function onModeChange(mode: OptimizationMode) {
     if (mode === currentMode || archived || modeBusy) return
     setError(null)
+    setPendingMode(mode)
     setModeBusy(true)
     try {
       const next = await setSessionMode(groupId, snap.id, mode)
@@ -89,6 +92,7 @@ export function SettlementPanel({
       setError(err instanceof ApiError ? err.message : 'Không đổi chế độ được.')
     } finally {
       setModeBusy(false)
+      setPendingMode(null)
     }
   }
 
@@ -212,7 +216,11 @@ export function SettlementPanel({
                     : 'text-on-surface-variant hover:text-on-surface'
                 } disabled:opacity-50`}
               >
-                {opt.label}
+                {modeBusy && pendingMode === opt.value ? (
+                  <SpinnerLabel loading label={opt.label} loadingLabel="Đang đổi…" />
+                ) : (
+                  opt.label
+                )}
               </button>
             )
           })}
@@ -297,7 +305,18 @@ export function SettlementPanel({
                           : 'bg-warning-container text-on-warning-container'
                     }`}
                   >
-                    {rolled ? 'Đã gộp' : done ? 'Đã chuyển' : 'Chờ chuyển'}
+                    {busyId === t.id ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Spinner className="size-3" />
+                        Đang xác nhận…
+                      </span>
+                    ) : rolled ? (
+                      'Đã gộp'
+                    ) : done ? (
+                      'Đã chuyển'
+                    ) : (
+                      'Chờ chuyển'
+                    )}
                   </span>
                 </li>
               )

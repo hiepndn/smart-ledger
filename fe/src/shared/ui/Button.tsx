@@ -1,6 +1,8 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
+import { Spinner } from './Spinner'
+
 type ButtonVariant = 'primary' | 'ghost' | 'plain' | 'outline'
 type ButtonSize = 'md' | 'lg'
 
@@ -23,6 +25,7 @@ type CommonProps = {
   size?: ButtonSize
   className?: string
   children: ReactNode
+  loading?: boolean
 }
 
 type ButtonAsButton = CommonProps &
@@ -40,10 +43,11 @@ export function Button({
   size = 'md',
   className = '',
   children,
+  loading = false,
   ...rest
 }: ButtonAsButton | ButtonAsLink) {
   const classes = [
-    'inline-flex items-center justify-center rounded-lg font-display font-semibold tracking-tight transition-colors duration-100 ease-out',
+    'inline-flex items-center justify-center gap-1.5 rounded-lg font-display font-semibold tracking-tight transition-colors duration-100 ease-out',
     variants[variant],
     sizes[size],
     className,
@@ -57,9 +61,16 @@ export function Button({
     )
   }
 
-  const buttonProps = rest as ButtonAsButton
+  const { disabled, type, ...buttonProps } = rest as ButtonAsButton
   return (
-    <button type={buttonProps.type ?? 'button'} className={classes} {...buttonProps}>
+    <button
+      type={type ?? 'button'}
+      className={classes}
+      aria-busy={loading || undefined}
+      disabled={disabled || loading}
+      {...buttonProps}
+    >
+      {loading ? <Spinner className={size === 'lg' ? 'size-4' : 'size-3.5'} /> : null}
       {children}
     </button>
   )

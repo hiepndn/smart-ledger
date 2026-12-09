@@ -25,6 +25,7 @@ import { VIET_BANKS } from '@/shared/lib/banks'
 import { parseBankQrFromFile } from '@/shared/lib/parse-bank-qr'
 import { BackLink } from '@/shared/ui/BackLink'
 import { Button } from '@/shared/ui/Button'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { SelectField } from '@/shared/ui/SelectField'
 import { TextField } from '@/shared/ui/TextField'
 import { initials } from '@/shared/lib/initials'
@@ -43,6 +44,7 @@ export function ProfilePage() {
   const [error, setError] = useState<string | null>(null)
   const [ok, setOk] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const [bankOpen, setBankOpen] = useState(false)
   const [pushOpen, setPushOpen] = useState(() => !isPushEnabledOnThisDevice())
   const [pushStatus, setPushStatus] = useState<PushStatus | 'loading'>('loading')
@@ -411,8 +413,8 @@ export function ProfilePage() {
           <p className="text-sm text-on-warning-container">
             Email chưa xác thực. Kiểm tra hộp thư hoặc gửi lại link.
           </p>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void onResendVerification()}>
-            Gửi lại email
+          <Button type="button" variant="outline" loading={busy} onClick={() => void onResendVerification()}>
+            {busy ? 'Đang gửi…' : 'Gửi lại email'}
           </Button>
         </section>
       ) : null}
@@ -430,8 +432,8 @@ export function ProfilePage() {
       >
         <h2 className="font-display text-base font-semibold text-on-surface">Tên hiển thị</h2>
         <TextField label="Họ tên" value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={busy}>
-          Lưu tên
+        <Button type="submit" variant="outline" loading={busy}>
+          {busy ? 'Đang lưu…' : 'Lưu tên'}
         </Button>
       </form>
 
@@ -452,8 +454,12 @@ export function ProfilePage() {
           </p>
         )}
         <label className="inline-flex cursor-pointer">
-          <span className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">
-            {me.qrUrl ? 'Đổi ảnh QR' : 'Tải ảnh QR lên'}
+          <span className="inline-flex items-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">
+            <SpinnerLabel
+              loading={busy}
+              label={me.qrUrl ? 'Đổi ảnh QR' : 'Tải ảnh QR lên'}
+              loadingLabel="Đang tải ảnh…"
+            />
           </span>
           <input
             type="file"
@@ -504,8 +510,8 @@ export function ProfilePage() {
             onChange={(e) => setAccountName(e.target.value)}
             autoComplete="name"
           />
-          <Button type="submit" variant="outline" disabled={busy}>
-            Lưu thông tin nhận tiền
+          <Button type="submit" variant="outline" loading={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu thông tin nhận tiền'}
           </Button>
         </form>
       </CollapsibleCard>
@@ -538,12 +544,17 @@ export function ProfilePage() {
           ) : null}
           <div className="flex flex-wrap gap-2">
             {pushStatus !== 'on' ? (
-              <Button type="button" disabled={busy || pushStatus === 'unsupported' || pushStatus === 'loading'} onClick={() => void onEnablePush()}>
-                Bật thông báo
+              <Button
+                type="button"
+                disabled={pushStatus === 'unsupported' || pushStatus === 'loading'}
+                loading={busy}
+                onClick={() => void onEnablePush()}
+              >
+                {busy ? 'Đang bật…' : 'Bật thông báo'}
               </Button>
             ) : (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void onTestPush()}>
-                Gửi thông báo thử
+              <Button type="button" variant="outline" loading={busy} onClick={() => void onTestPush()}>
+                {busy ? 'Đang gửi…' : 'Gửi thông báo thử'}
               </Button>
             )}
             {pushStatus === 'on' ? (
@@ -553,7 +564,7 @@ export function ProfilePage() {
                 onClick={() => void onDisablePush()}
                 className="text-xs font-medium text-on-surface-variant underline-offset-2 hover:text-primary hover:underline disabled:opacity-50"
               >
-                Tắt trên máy này
+                <SpinnerLabel loading={busy} label="Tắt trên máy này" loadingLabel="Đang tắt…" />
               </button>
             ) : null}
           </div>
@@ -614,8 +625,8 @@ export function ProfilePage() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
             />
-            <Button type="submit" variant="outline" disabled={busy}>
-              Đổi mật khẩu
+            <Button type="submit" variant="outline" loading={busy}>
+              {busy ? 'Đang đổi…' : 'Đổi mật khẩu'}
             </Button>
           </form>
         </CollapsibleCard>
@@ -631,8 +642,16 @@ export function ProfilePage() {
             Quản trị hệ thống
           </Button>
         ) : null}
-        <Button type="button" variant="outline" onClick={() => void signOut()}>
-          Đăng xuất
+        <Button
+          type="button"
+          variant="outline"
+          loading={signingOut}
+          onClick={() => {
+            setSigningOut(true)
+            void signOut()
+          }}
+        >
+          {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
         </Button>
       </div>
     </div>

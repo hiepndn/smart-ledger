@@ -9,6 +9,7 @@ import { fetchMe, logout, type Me } from '@/features/auth/api/session'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BrandMark } from '@/shared/ui/BrandMark'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 
 import type { AdminShellContext } from './admin-context'
 
@@ -18,6 +19,7 @@ export function AdminLayout() {
   const [params, setParams] = useSearchParams()
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
+  const [signingOut, setSigningOut] = useState(false)
   const query = params.get('q') ?? ''
 
   useEffect(() => {
@@ -54,6 +56,8 @@ export function AdminLayout() {
   })
 
   async function signOut() {
+    if (signingOut) return
+    setSigningOut(true)
     try {
       await logout()
     } catch {
@@ -137,10 +141,11 @@ export function AdminLayout() {
             </Link>
             <button
               type="button"
+              disabled={signingOut}
               onClick={() => void signOut()}
-              className="text-[11px] font-semibold text-on-surface-variant hover:text-error"
+              className="text-[11px] font-semibold text-on-surface-variant hover:text-error disabled:opacity-60"
             >
-              Đăng xuất
+              <SpinnerLabel loading={signingOut} label="Đăng xuất" loadingLabel="Đang thoát…" />
             </button>
           </div>
         </div>
@@ -154,10 +159,11 @@ export function AdminLayout() {
               <span className="text-[11px] font-medium text-success">{onlinePct}% online</span>
               <button
                 type="button"
+                disabled={signingOut}
                 onClick={() => void signOut()}
-                className="text-[12px] font-semibold text-primary"
+                className="text-[12px] font-semibold text-primary disabled:opacity-60"
               >
-                Đăng xuất
+                <SpinnerLabel loading={signingOut} label="Đăng xuất" loadingLabel="Đang thoát…" />
               </button>
             </div>
           </div>

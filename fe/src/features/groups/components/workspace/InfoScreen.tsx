@@ -13,7 +13,9 @@ import {
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
+import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { initials } from '@/shared/lib/initials'
 import { formatDong, sessionHeading } from '@/shared/lib/money'
 
@@ -32,6 +34,7 @@ export function InfoScreen() {
   const [showAdd, setShowAdd] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [removingId, setRemovingId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const isAdmin = members.some((m) => m.isMe && m.role === 'ADMIN')
@@ -119,6 +122,7 @@ export function InfoScreen() {
   async function onRemoveMember(memberId: string, nickname: string) {
     if (!window.confirm(`Xoá “${nickname}” khỏi nhóm?`)) return
     setError(null)
+    setRemovingId(memberId)
     setBusy(true)
     try {
       await removeMember(groupId, memberId)
@@ -128,6 +132,7 @@ export function InfoScreen() {
       setError(err instanceof ApiError ? err.message : 'Không xoá được thành viên.')
     } finally {
       setBusy(false)
+      setRemovingId(null)
     }
   }
 
@@ -177,8 +182,8 @@ export function InfoScreen() {
               autoCorrect="off"
               className="h-10 min-w-0 flex-1 rounded-lg px-3 text-base ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary min-[900px]:text-sm"
             />
-            <Button type="submit" disabled={busy || !username.trim()}>
-              Thêm
+            <Button type="submit" disabled={!username.trim()} loading={busy}>
+              {busy ? 'Đang thêm…' : 'Thêm'}
             </Button>
           </div>
           <p className="text-[11px] text-on-surface-variant">
@@ -206,7 +211,7 @@ export function InfoScreen() {
                 onClick={() => void onRemoveMember(m.id, m.nickname)}
                 className="shrink-0 text-xs font-semibold text-error disabled:opacity-50"
               >
-                Xoá
+                <SpinnerLabel loading={removingId === m.id} label="Xoá" loadingLabel="Đang xoá…" />
               </button>
             ) : null}
           </li>
@@ -287,8 +292,8 @@ export function InfoScreen() {
             onChange={(e) => setName(e.target.value)}
             className="h-11 min-w-0 flex-1 rounded-lg px-3 text-base ring-1 ring-inset ring-outline-variant outline-none focus:ring-2 focus:ring-primary min-[900px]:text-sm"
           />
-          <Button type="submit" disabled={busy}>
-            Lưu
+          <Button type="submit" loading={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu'}
           </Button>
         </form>
       ) : null}
@@ -296,6 +301,7 @@ export function InfoScreen() {
       {error ? (
         <p className="mt-4 rounded-lg bg-warning-container px-3 py-2 text-xs text-on-warning-container">{error}</p>
       ) : null}
+      {busy ? <BusyOverlay label="Đang xử lý…" /> : null}
 
       <div className="mt-4 space-y-4 min-[900px]:mt-6 min-[900px]:grid min-[900px]:grid-cols-[1.2fr_0.8fr] min-[900px]:items-start min-[900px]:gap-4 min-[900px]:space-y-0">
         <div className="space-y-4">
@@ -311,9 +317,9 @@ export function InfoScreen() {
               type="button"
               onClick={() => void onLeave()}
               disabled={busy}
-              className="w-full rounded-lg bg-error-container px-4 py-2.5 text-sm font-semibold text-error"
+              className="w-full rounded-lg bg-error-container px-4 py-2.5 text-sm font-semibold text-error disabled:opacity-60"
             >
-              Rời khỏi nhóm này
+              <SpinnerLabel loading={busy} label="Rời khỏi nhóm này" loadingLabel="Đang rời nhóm…" />
             </button>
             {isAdmin ? (
               confirmDelete ? (
@@ -337,7 +343,7 @@ export function InfoScreen() {
                       onClick={() => void onDeleteGroup()}
                       className="h-9 flex-1 rounded-lg bg-error px-3 text-sm font-semibold text-on-error"
                     >
-                      {busy ? 'Đang xoá…' : 'Xoá nhóm'}
+                      <SpinnerLabel loading={busy} label="Xoá nhóm" loadingLabel="Đang xoá…" />
                     </button>
                   </div>
                 </div>
@@ -361,9 +367,9 @@ export function InfoScreen() {
           type="button"
           onClick={() => void onLeave()}
           disabled={busy}
-          className="w-full rounded-lg bg-error-container px-4 py-2.5 text-sm font-semibold text-error"
+          className="w-full rounded-lg bg-error-container px-4 py-2.5 text-sm font-semibold text-error disabled:opacity-60"
         >
-          Rời khỏi nhóm này
+          <SpinnerLabel loading={busy} label="Rời khỏi nhóm này" loadingLabel="Đang rời nhóm…" />
         </button>
         {isAdmin ? (
           confirmDelete ? (
@@ -387,7 +393,7 @@ export function InfoScreen() {
                   onClick={() => void onDeleteGroup()}
                   className="h-9 flex-1 rounded-lg bg-error px-3 text-sm font-semibold text-on-error"
                 >
-                  {busy ? 'Đang xoá…' : 'Xoá nhóm'}
+                  <SpinnerLabel loading={busy} label="Xoá nhóm" loadingLabel="Đang xoá…" />
                 </button>
               </div>
             </div>

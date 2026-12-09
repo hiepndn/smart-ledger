@@ -131,7 +131,7 @@ export function CarryOverSheet({
           </p>
         ) : null}
 
-        <Button type="button" size="lg" className="mt-4 w-full" disabled={busy} onClick={() => void onSubmit()}>
+        <Button type="button" size="lg" className="mt-4 w-full" loading={busy} onClick={() => void onSubmit()}>
           {busy ? 'Đang gộp…' : 'Xác nhận gộp nợ'}
         </Button>
       </div>

@@ -13,6 +13,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
 import { Button } from '@/shared/ui/Button'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 
 type FilterTab = 'all' | 'unread' | 'money'
 
@@ -141,7 +142,7 @@ export function NotificationsPage() {
             onClick={() => markAll.mutate()}
             className="shrink-0 text-sm font-semibold text-primary disabled:opacity-50"
           >
-            Đọc tất cả
+            <SpinnerLabel loading={markAll.isPending} label="Đọc tất cả" loadingLabel="Đang đánh dấu…" />
           </button>
         ) : null}
       </div>
@@ -287,7 +288,7 @@ function NotificationCard({
               key={action.label}
               type="button"
               variant={action.variant}
-              disabled={busy}
+              loading={busy}
               className={actions.length === 1 ? 'w-full' : 'flex-1'}
               onClick={(e) => {
                 e.stopPropagation()

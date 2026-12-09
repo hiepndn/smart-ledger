@@ -77,7 +77,7 @@ export function ResetPasswordPage() {
             {formError}
           </p>
         ) : null}
-        <Button type="submit" size="lg" className="w-full" disabled={submitting || !token}>
+        <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={!token}>
           {submitting ? 'Đang lưu…' : 'Lưu mật khẩu mới'}
         </Button>
         <p className="text-center text-xs text-on-surface-variant">

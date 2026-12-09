@@ -14,6 +14,7 @@ import {
   buildTransferNote,
 } from '@/shared/lib/vietqr'
 import { Button } from '@/shared/ui/Button'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { VietQRCanvas } from '@/shared/ui/VietQRCanvas'
 
 export type TransferPayTarget = {
@@ -45,6 +46,7 @@ export function TransferPaySheet({
   const [proofFileId, setProofFileId] = useState<string | null>(transfer.proofFileId ?? null)
   const [proofPreview, setProofPreview] = useState<string | null>(null)
   const [proofBusy, setProofBusy] = useState(false)
+  const [shareBusy, setShareBusy] = useState(false)
 
   const payee = members.find((m) => m.id === transfer.toMemberId) ?? null
   const payer = members.find((m) => m.id === transfer.fromMemberId) ?? null
@@ -77,6 +79,7 @@ export function TransferPaySheet({
       setError('Trình duyệt không hỗ trợ chia sẻ ảnh.')
       return
     }
+    setShareBusy(true)
     try {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('empty')
@@ -94,6 +97,8 @@ export function TransferPaySheet({
       })
     } catch {
       setError('Không chia sẻ được ảnh QR.')
+    } finally {
+      setShareBusy(false)
     }
   }
 
@@ -243,8 +248,14 @@ export function TransferPaySheet({
         </div>
 
         {canDynamic && typeof navigator !== 'undefined' && 'share' in navigator ? (
-          <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => void shareQr()}>
-            Chia sẻ ảnh QR
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 w-full"
+            loading={shareBusy}
+            onClick={() => void shareQr()}
+          >
+            {shareBusy ? 'Đang chia sẻ…' : 'Chia sẻ ảnh QR'}
           </Button>
         ) : null}
 
@@ -253,7 +264,11 @@ export function TransferPaySheet({
             <p className="text-[13px] font-medium text-on-surface">Bill chuyển khoản</p>
             <div className="mt-2 flex items-center gap-3">
               <label className="inline-flex h-9 cursor-pointer items-center rounded-lg bg-surface-lowest px-3 text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60">
-                {proofBusy ? 'Đang upload…' : proofFileId ? 'Đổi bill' : 'Gắn ảnh bill'}
+                <SpinnerLabel
+                  loading={proofBusy}
+                  label={proofFileId ? 'Đổi bill' : 'Gắn ảnh bill'}
+                  loadingLabel="Đang upload…"
+                />
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"

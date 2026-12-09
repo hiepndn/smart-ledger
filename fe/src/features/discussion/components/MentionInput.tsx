@@ -24,12 +24,14 @@ export function MentionInput({
   members,
   myMemberId,
   disabled,
+  sending,
   onSend,
   onTyping,
 }: {
   members: MemberDTO[]
   myMemberId: string | null
   disabled?: boolean
+  sending?: boolean
   onSend: (draft: MentionDraft) => void
   onTyping?: () => void
 }) {
@@ -167,7 +169,7 @@ export function MentionInput({
 
   function submit() {
     const body = text.trim()
-    if (!body || disabled) return
+    if (!body || disabled || sending) return
     const ids = [...new Set([...mentionIds, ...mentionIdsFromText(body)])]
     onSend({ text: body, mentionIds: ids })
     setText('')
@@ -332,11 +334,18 @@ export function MentionInput({
         />
         <button
           type="button"
-          disabled={disabled || !text.trim()}
+          disabled={disabled || sending || !text.trim()}
           onClick={submit}
-          className="h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
         >
-          Gửi
+          {sending ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-3.5 animate-spin rounded-full border-2 border-on-primary/30 border-t-on-primary" />
+              Đang gửi…
+            </span>
+          ) : (
+            'Gửi'
+          )}
         </button>
       </div>
     </div>

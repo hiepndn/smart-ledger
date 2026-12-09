@@ -22,6 +22,7 @@ import { useKeyboardInset } from '@/shared/hooks/useKeyboardInset'
 import { queryKeys } from '@/shared/api/query-keys'
 import { useUiStore } from '@/shared/stores/ui-store'
 import { BackLink } from '@/shared/ui/BackLink'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { routes } from '@/shared/config/routes'
 
 export function DiscussionPanel() {
@@ -209,7 +210,11 @@ export function DiscussionPanel() {
               }}
               className="mb-3 w-full rounded-lg py-1.5 text-center text-xs font-semibold text-primary disabled:text-on-surface-variant"
             >
-              {messagesQuery.isFetchingNextPage ? 'Đang tải tin cũ…' : 'Tải tin cũ hơn'}
+              <SpinnerLabel
+                loading={messagesQuery.isFetchingNextPage}
+                label="Tải tin cũ hơn"
+                loadingLabel="Đang tải tin cũ…"
+              />
             </button>
           ) : null}
 
@@ -250,6 +255,7 @@ export function DiscussionPanel() {
         <MentionInput
           members={members}
           myMemberId={myMemberId}
+          sending={mutation.isPending}
           onSend={({ text, mentionIds }) => mutation.mutate({ body: text, mentionIds })}
           onTyping={() => {
             void signalTyping(groupId).catch(() => {})

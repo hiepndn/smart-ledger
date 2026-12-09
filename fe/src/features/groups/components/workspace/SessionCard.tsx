@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { ApiError } from '@/shared/api/client'
+import { Spinner, SpinnerLabel } from '@/shared/ui/Spinner'
 import { formatDong, formatDayMonth } from '@/shared/lib/money'
 import {
   deleteSession,
@@ -178,6 +179,7 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
                 className="min-w-0 flex-1 rounded-lg bg-white px-2 py-1.5 font-display text-base font-semibold text-on-surface outline-none ring-2 ring-primary min-[900px]:text-sm"
                 aria-label="Tên buổi"
               />
+              {busy ? <Spinner className="size-3.5 shrink-0 text-primary" /> : null}
               <span className="shrink-0 text-xs text-on-surface-variant">
                 • {formatDayMonth(session.sessionDate)}
               </span>
@@ -253,7 +255,7 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
               onClick={() => void onConfirmDelete()}
               className="h-9 flex-1 rounded-lg bg-error px-3 text-sm font-semibold text-on-error"
             >
-              {busy ? 'Đang xoá…' : 'Xoá buổi'}
+              <SpinnerLabel loading={busy} label="Xoá buổi" loadingLabel="Đang xoá…" />
             </button>
           </div>
         </div>
@@ -275,6 +277,7 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
           }}
           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${sessionStatusClass(session.status)}`}
         >
+          {busy && !editing && !confirmDelete ? <Spinner className="size-3" /> : null}
           {sessionStatusLabel(session.status)}
           <ChevronIcon open={statusOpen} />
         </button>

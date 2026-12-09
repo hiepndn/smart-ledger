@@ -10,6 +10,7 @@ import {
   syncWebPush,
 } from '@/features/notifications/lib/push'
 import { routes } from '@/shared/config/routes'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 
 export function PushPrompt() {
   const [show, setShow] = useState(false)
@@ -74,7 +75,7 @@ export function PushPrompt() {
                 })
             }}
           >
-            {busy ? 'Đang bật…' : 'Bật'}
+            <SpinnerLabel loading={busy} label="Bật" loadingLabel="Đang bật…" />
           </button>
         )}
         <button

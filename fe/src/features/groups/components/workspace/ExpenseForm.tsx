@@ -12,6 +12,7 @@ import {
 import { compressImage, uploadGroupFile } from '@/features/storage'
 import { Button } from '@/shared/ui/Button'
 import { SelectField } from '@/shared/ui/SelectField'
+import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { formatDong, formatDongInput, parseVndInput } from '@/shared/lib/money'
 
 const splitOptions: { id: SplitType; label: string }[] = [
@@ -304,7 +305,11 @@ export function ExpenseForm({
         <p className="text-[13px] font-medium text-on-surface">Ảnh hóa đơn (tuỳ chọn)</p>
         <div className="mt-2 flex items-center gap-3">
           <label className="inline-flex h-10 cursor-pointer items-center rounded-lg bg-surface-high px-3 text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60">
-            {receiptBusy ? 'Đang nén…' : receiptFileId ? 'Đổi ảnh' : 'Chọn ảnh'}
+            <SpinnerLabel
+              loading={receiptBusy}
+              label={receiptFileId ? 'Đổi ảnh' : 'Chọn ảnh'}
+              loadingLabel="Đang nén…"
+            />
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -485,7 +490,8 @@ export function ExpenseForm({
           type="submit"
           size="lg"
           className="min-h-12 w-full shrink-0 py-3.5 sm:flex-1"
-          disabled={submitting || locked}
+          loading={submitting}
+          disabled={locked}
         >
           {submitting ? 'Đang lưu…' : editing ? 'Cập nhật & Tính lại' : 'Lưu & Tính lại tối ưu'}
         </Button>
