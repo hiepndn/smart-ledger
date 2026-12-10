@@ -4,7 +4,7 @@ import type { BeforeInstallPromptEvent } from '@/features/pwa/model/types'
 
 const DISMISS_KEY = 'chial.pwa.install.dismissed'
 
-function isStandalone() {
+export function isStandalone() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     // iOS Safari

@@ -26,3 +26,11 @@ export function rememberSseEventId(event: MessageEvent) {
     // ignore
   }
 }
+
+export function clearSseEventId() {
+  try {
+    sessionStorage.removeItem(LAST_ID_KEY)
+  } catch {
+    // ignore
+  }
+}

@@ -102,6 +102,7 @@ export function SettlementPanel({
     toMemberId: string
     amount: number
     proofFileId?: string | null
+    status?: 'PENDING' | 'CONFIRMED' | 'ROLLED_OVER'
   }) {
     setError(null)
     setPayTarget({
@@ -111,6 +112,7 @@ export function SettlementPanel({
       amount: t.amount,
       sessionTitle: snap.title,
       proofFileId: t.proofFileId ?? null,
+      status: t.status,
     })
   }
 

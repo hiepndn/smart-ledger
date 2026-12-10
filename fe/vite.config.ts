@@ -16,8 +16,8 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      // Activate new SW then reload — closing/reopening the PWA picks up deploys.
-      registerType: 'autoUpdate',
+      // Prompt installed PWA users to reload when a new SW is waiting.
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.png', 'favicon-32.png', 'apple-touch-icon.png'],
       manifest: {

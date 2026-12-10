@@ -7,12 +7,15 @@ import {
   type SessionSnapshotDTO,
 } from '@/features/sessions/api/sessions'
 import { compressImage, deleteGroupFile, uploadGroupFile } from '@/features/storage'
+import { detectMobilePlatform } from '@/shared/lib/bank-deeplinks'
 import { bankNameByBin } from '@/shared/lib/banks'
 import { formatDong } from '@/shared/lib/money'
 import {
   buildFullTransferMessage,
   buildTransferNote,
+  sanitizeAddInfo,
 } from '@/shared/lib/vietqr'
+import { QuickBankTransferBar } from '@/features/settlements/components/QuickBankTransferBar'
 import { Button } from '@/shared/ui/Button'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { StaticQrImage } from '@/shared/ui/StaticQrImage'
@@ -25,6 +28,7 @@ export type TransferPayTarget = {
   amount: number
   sessionTitle: string
   proofFileId?: string | null
+  status?: 'PENDING' | 'CONFIRMED' | 'ROLLED_OVER'
 }
 
 export function TransferPaySheet({
@@ -42,13 +46,14 @@ export function TransferPaySheet({
   onClose: () => void
   onUpdated?: (snap: SessionSnapshotDTO) => void
 }) {
-  const [copied, setCopied] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [proofFileId, setProofFileId] = useState<string | null>(transfer.proofFileId ?? null)
   const [proofPreview, setProofPreview] = useState<string | null>(null)
   const [proofBusy, setProofBusy] = useState(false)
   const [shareBusy, setShareBusy] = useState(false)
   const proofUploadLock = useRef(false)
+  const [saveBusy, setSaveBusy] = useState(false)
+  const [savedQr, setSavedQr] = useState(false)
 
   const payee = members.find((m) => m.id === transfer.toMemberId) ?? null
   const payer = members.find((m) => m.id === transfer.fromMemberId) ?? null
@@ -62,16 +67,51 @@ export function TransferPaySheet({
   )
 
   const canDynamic = Boolean(payee?.bankBin && payee?.accountNo)
+  const isCompleted = transfer.status === 'CONFIRMED' || transfer.status === 'ROLLED_OVER'
   const bankName = bankNameByBin(payee?.bankBin)
 
-  async function copy(label: string, text: string) {
+  async function saveQr() {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-vietqr-canvas]')
+    if (!canvas) {
+      setError('Không tìm thấy ảnh QR để lưu.')
+      return
+    }
     setError(null)
+    setSaveBusy(true)
     try {
-      await navigator.clipboard.writeText(text)
-      setCopied(label)
-      window.setTimeout(() => setCopied(null), 1500)
-    } catch {
-      setError('Không sao chép được.')
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (!blob) throw new Error('empty')
+      const slug = sanitizeAddInfo(payee?.nickname ?? 'chiale').replace(/\s+/g, '-').toLowerCase() || 'chiale'
+      const filename = `vietqr-${slug}.png`
+      const file = new File([blob], filename, { type: 'image/png' })
+
+      // On iOS, native Share Sheet lets user tap "Lưu hình ảnh" directly into Photos.
+      if (
+        detectMobilePlatform() === 'ios' &&
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({ files: [file], title: 'VietQR ChiaLẹ' })
+        return
+      }
+
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setSavedQr(true)
+      window.setTimeout(() => setSavedQr(false), 2000)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      setError('Không lưu được ảnh QR.')
+    } finally {
+      setSaveBusy(false)
     }
   }
 
@@ -222,37 +262,22 @@ export function TransferPaySheet({
           </dl>
         ) : null}
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <CopyBtn
-            label={copied === 'stk' ? 'Đã chép' : 'Chép STK'}
-            disabled={!payee?.accountNo}
-            onClick={() => void copy('stk', payee?.accountNo ?? '')}
+        {isCompleted ? (
+          <p className="mt-4 rounded-xl bg-success-container/70 px-3.5 py-2.5 text-xs font-medium text-on-success-container ring-1 ring-success/20">
+            Khoản này đã được xác nhận chuyển xong.
+          </p>
+        ) : canDynamic && payee?.bankBin && payee.accountNo ? (
+          <QuickBankTransferBar
+            bankBin={payee.bankBin}
+            accountNo={payee.accountNo}
+            accountName={payee.accountName}
+            amount={transfer.amount}
+            addInfo={addInfo}
+            onSaveQr={() => void saveQr()}
+            saveBusy={saveBusy}
+            savedQr={savedQr}
           />
-          <CopyBtn
-            label={copied === 'amount' ? 'Đã chép' : 'Chép số tiền'}
-            onClick={() => void copy('amount', String(transfer.amount))}
-          />
-          <CopyBtn
-            label={copied === 'note' ? 'Đã chép' : 'Chép nội dung'}
-            onClick={() => void copy('note', addInfo)}
-          />
-          <CopyBtn
-            label={copied === 'full' ? 'Đã chép' : 'Chép đủ tin CK'}
-            disabled={!payee?.accountNo}
-            onClick={() =>
-              void copy(
-                'full',
-                buildFullTransferMessage({
-                  bankName,
-                  accountNo: payee?.accountNo ?? '',
-                  accountName: payee?.accountName,
-                  amount: transfer.amount,
-                  addInfo,
-                }),
-              )
-            }
-          />
-        </div>
+        ) : null}
 
         {canDynamic && typeof navigator !== 'undefined' && 'share' in navigator ? (
           <Button
@@ -315,26 +340,5 @@ export function TransferPaySheet({
         ) : null}
       </div>
     </div>
-  )
-}
-
-function CopyBtn({
-  label,
-  onClick,
-  disabled,
-}: {
-  label: string
-  onClick: () => void
-  disabled?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="h-10 rounded-xl bg-surface-high text-xs font-semibold text-on-surface ring-1 ring-outline-variant/60 disabled:opacity-40"
-    >
-      {label}
-    </button>
   )
 }

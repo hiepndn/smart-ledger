@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { flushSync } from 'react-dom'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
 
 import type { AppShellContext } from '@/app/layouts/shell-context'
 import {
@@ -22,6 +23,7 @@ import {
   type PushStatus,
 } from '@/features/notifications'
 import { ApiError } from '@/shared/api/client'
+import { queryKeys } from '@/shared/api/query-keys'
 import { VIET_BANKS } from '@/shared/lib/banks'
 import { parseBankQrFromFile } from '@/shared/lib/parse-bank-qr'
 import { BackLink } from '@/shared/ui/BackLink'
@@ -58,6 +60,13 @@ const pendingLabels: Record<PendingAction, string> = {
 
 export function ProfilePage() {
   const { me, setMe, unreadCount, signOut } = useOutletContext<AppShellContext>()
+  const queryClient = useQueryClient()
+  const location = useLocation()
+  const navState = location.state as { returnTo?: string; returnLabel?: string } | null
+  const returnTo = navState?.returnTo || routes.home
+  const returnLabel = navState?.returnLabel || 'Nhóm của bạn'
+  const focusQr = location.hash === '#qr'
+  const qrSectionRef = useRef<HTMLElement>(null)
   const [name, setName] = useState(me.name)
   const [bankBin, setBankBin] = useState(me.bankBin ?? '')
   const [accountNo, setAccountNo] = useState(me.accountNo ?? '')
@@ -86,6 +95,12 @@ export function ProfilePage() {
       reminderOpRef.current += 1
     }
   }, [])
+
+  useEffect(() => {
+    if (location.hash === '#qr') {
+      qrSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [location.hash])
 
   function ifMounted(fn: () => void) {
     if (mountedRef.current) fn()
@@ -292,6 +307,7 @@ export function ProfilePage() {
         accountName: accountName.trim() || null,
       })
       setMe(next)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.groups })
       ifMounted(() => {
         setOk('Đã lưu thông tin nhận tiền — nhóm sẽ dùng để tạo VietQR động.')
         if (next.bankBin && next.accountNo) setBankOpen(false)
@@ -332,6 +348,7 @@ export function ProfilePage() {
       }
       const next = await uploadPersonalQR(file)
       setMe(next)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.groups })
       ifMounted(() =>
         setOk(`Đã cập nhật QR.${parsedNote} Nhóm sẽ dùng ảnh này làm fallback.`),
       )
@@ -384,7 +401,7 @@ export function ProfilePage() {
   return (
     <div className="mx-auto w-full max-w-[720px] px-4 py-4 min-[900px]:px-6 min-[900px]:py-8">
       <header className="flex items-center justify-between gap-3">
-        <BackLink to={routes.home}>Nhóm của bạn</BackLink>
+        <BackLink to={returnTo}>{returnLabel}</BackLink>
         <span className="min-[900px]:hidden">
           <UserChip me={me} unreadCount={unreadCount} />
         </span>
@@ -443,7 +460,13 @@ export function ProfilePage() {
         </Button>
       </form>
 
-      <section className="mt-4 space-y-3 rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70 sm:p-5">
+      <section
+        id="qr"
+        ref={qrSectionRef}
+        className={`mt-4 scroll-mt-20 space-y-3 rounded-2xl bg-surface-lowest p-4 sm:p-5 ${
+          focusQr && !me.qrUrl ? 'ring-2 ring-primary' : 'ring-1 ring-outline-variant/70'
+        }`}
+      >
         <h2 className="font-display text-base font-semibold text-on-surface">QR nhận tiền (ảnh)</h2>
         <p className="text-xs text-on-surface-variant">
           Upload ảnh QR app ngân hàng. Hệ thống sẽ thử đọc BIN/STK từ ảnh.

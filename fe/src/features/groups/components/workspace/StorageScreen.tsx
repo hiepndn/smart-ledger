@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 
 import {
   compressImage,
@@ -89,6 +89,14 @@ export function StorageScreen() {
   const qrCount = withQr.length
   const otherCount = allFiles.length
   const meAdmin = liveMembers.some((m) => m.isMe && m.role === 'ADMIN')
+  const myMember = liveMembers.find((m) => m.isMe) ?? null
+  const meHasQr = Boolean(
+    me.qrUrl || (me.bankBin && me.accountNo) || (myMember && memberHasQr(myMember)),
+  )
+  const uploadQrState = {
+    returnTo: routes.groupStorage(groupId),
+    returnLabel: `Kho lưu trữ · ${group.name}`,
+  }
 
   async function copyStk(id: string, member: MemberDTO) {
     if (!member.accountNo) return
@@ -190,6 +198,23 @@ export function StorageScreen() {
           <h2 className="hidden font-display text-sm font-semibold text-on-surface min-[900px]:flex">
             Thư mục: QR chuyển tiền ({qrCount})
           </h2>
+          {!meHasQr ? (
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface-variant/75 px-3.5 py-3 ring-1 ring-primary/25">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-on-surface">Bạn chưa tải ảnh QR nhận tiền</p>
+                <p className="mt-0.5 text-xs text-on-surface-variant">
+                  Tải 1 lần trong Tài khoản — mọi nhóm tự lấy khi chia tiền.
+                </p>
+              </div>
+              <Link
+                to={`${routes.profile}#qr`}
+                state={uploadQrState}
+                className="shrink-0 rounded-full bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary shadow-sm transition hover:bg-primary-container active:scale-[0.98]"
+              >
+                Tải QR ngay
+              </Link>
+            </div>
+          ) : null}
           <p className="text-xs text-on-surface-variant min-[900px]:hidden">Chạm để xem mã QR</p>
           {liveMembers.length === 0 ? (
             <p className="rounded-2xl bg-surface-lowest p-4 text-sm text-on-surface-variant ring-1 ring-outline-variant/70">
@@ -207,6 +232,14 @@ export function StorageScreen() {
                       <button type="button" onClick={() => setQrMember(m)} className={rowClass}>
                         <MemberQrRow member={m} />
                       </button>
+                    ) : m.isMe ? (
+                      <Link
+                        to={`${routes.profile}#qr`}
+                        state={uploadQrState}
+                        className={`${rowClass} transition hover:bg-surface-low active:scale-[0.99]`}
+                      >
+                        <MemberQrRow member={m} />
+                      </Link>
                     ) : (
                       <div className={rowClass}>
                         <MemberQrRow member={m} />
@@ -398,12 +431,22 @@ function MemberQrRow({ member: m }: { member: MemberDTO }) {
           {m.isMe ? ' (Bạn)' : ''}
         </p>
         <p className="truncate text-xs text-on-surface-variant">
-          {memberHasQr(m) ? 'Bấm để xem QR nhận tiền' : m.accountNo ? m.accountNo : 'Chưa có QR'}
+          {memberHasQr(m)
+            ? 'Bấm để xem QR nhận tiền'
+            : m.isMe
+              ? 'Bấm để tải ảnh QR của bạn lên'
+              : m.accountNo
+                ? m.accountNo
+                : 'Chưa có QR'}
         </p>
       </div>
       {memberHasQr(m) ? (
         <span className="shrink-0 rounded-full bg-surface-variant px-3 py-1.5 text-[11px] font-semibold text-primary">
           Xem QR
+        </span>
+      ) : m.isMe ? (
+        <span className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-on-primary">
+          Tải QR
         </span>
       ) : null}
     </>

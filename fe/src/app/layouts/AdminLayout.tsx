@@ -68,6 +68,7 @@ export function AdminLayout() {
     } catch {
       // still leave
     }
+    await queryClient.cancelQueries()
     clearSessionCaches(queryClient)
     setMe(null)
     navigate(routes.login, { replace: true })

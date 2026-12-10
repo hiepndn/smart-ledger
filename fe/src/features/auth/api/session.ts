@@ -1,4 +1,5 @@
 import { ApiError, apiClient, apiFetch, refreshSession } from '@/shared/api/client'
+import { clearSseEventId } from '@/shared/lib/sse'
 import {
   clearPersistedSession,
   hasRememberedSession,
@@ -65,6 +66,7 @@ export async function logout() {
     })
   } finally {
     clearPersistedSession()
+    clearSseEventId()
   }
 }
 

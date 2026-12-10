@@ -82,7 +82,12 @@ export function AppShellLayout() {
       try {
         await refreshSession()
         const user = await fetchMe()
-        setMe(user)
+        setMe((prev) => {
+          if (prev && prev.id !== user.id) {
+            clearSessionCaches(queryClient)
+          }
+          return user
+        })
         setSessionError(false)
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -108,7 +113,7 @@ export function AppShellLayout() {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [navigate, loading])
+  }, [navigate, loading, queryClient])
 
   useNotificationEvents(Boolean(me))
 
@@ -123,6 +128,7 @@ export function AppShellLayout() {
     } catch {
       // still leave
     }
+    await queryClient.cancelQueries()
     clearSessionCaches(queryClient)
     setMe(null)
     navigate(routes.login, { replace: true })
@@ -136,7 +142,12 @@ export function AppShellLayout() {
     }
     try {
       const user = await fetchMe()
-      setMe(user)
+      setMe((prev) => {
+        if (prev && prev.id !== user.id) {
+          clearSessionCaches(queryClient)
+        }
+        return user
+      })
       setSessionError(false)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {

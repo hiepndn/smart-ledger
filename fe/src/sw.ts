@@ -7,16 +7,24 @@ declare let self: ServiceWorkerGlobalScope
 
 // Precache before claiming clients — claiming too early on a first install can
 // leave iOS with a blank shell while index.html is still downloading into cache.
+const precacheManifest = self.__WB_MANIFEST
 cleanupOutdatedCaches()
-precacheAndRoute(self.__WB_MANIFEST)
+precacheAndRoute(precacheManifest)
 
-registerRoute(
-  new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/api\//, /^\/auth\//, /^\/health/, /^\/internal\//, /^\/assets\//],
-  }),
-)
+// In vite dev, __WB_MANIFEST is empty; binding index.html there breaks reloads.
+if (precacheManifest.length > 0) {
+  registerRoute(
+    new NavigationRoute(createHandlerBoundToURL('index.html'), {
+      denylist: [/^\/api\//, /^\/auth\//, /^\/health/, /^\/internal\//, /^\/assets\//],
+    }),
+  )
+}
 
-void self.skipWaiting()
+self.addEventListener('message', (event) => {
+  if (event.data && (event.data as { type?: string }).type === 'SKIP_WAITING') {
+    void self.skipWaiting()
+  }
+})
 clientsClaim()
 
 type PushData = {
@@ -62,14 +70,15 @@ self.addEventListener('push', (event) => {
 
       // iOS drops the push — and redelivers it later — if this handler returns
       // without showNotification. A background PWA often still looks "visible".
-      await self.registration.showNotification(title, {
+      const options: NotificationOptions & { renotify?: boolean } = {
         body,
         data: { url, messageId, groupId },
         icon: '/pwa-192.png',
         badge: '/pwa-192.png',
         tag: messageId ? `msg-${messageId}` : url,
         renotify: false,
-      })
+      }
+      await self.registration.showNotification(title, options)
     })(),
   )
 })
