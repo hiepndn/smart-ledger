@@ -12,21 +12,11 @@ import {
   type SessionSummaryDTO,
 } from '@/features/sessions/api/sessions'
 
-const STATUS_OPTIONS: { value: SessionStatus; label: string }[] = [
-  { value: 'OPEN', label: 'Đang mở' },
-  { value: 'SETTLING', label: 'Đang chốt' },
-  { value: 'ARCHIVED', label: 'Đã lưu trữ' },
-]
-
-export function sessionStatusLabel(status: SessionStatus) {
-  return STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status
-}
-
-export function sessionStatusClass(status: SessionStatus) {
-  if (status === 'OPEN') return 'bg-surface-variant text-primary'
-  if (status === 'SETTLING') return 'bg-warning-container text-on-warning-container'
-  return 'bg-success-container text-on-success-container'
-}
+import {
+  SESSION_STATUS_OPTIONS,
+  sessionStatusClass,
+  sessionStatusLabel,
+} from './session-status'
 
 type Props = {
   groupId: string
@@ -50,29 +40,17 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
   const statusBtnRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    setTitle(session.title)
-    setEditing(false)
-    setStatusOpen(false)
-    setConfirmDelete(false)
-    setError(null)
-  }, [session.id, session.title])
-
-  useEffect(() => {
     if (editing) inputRef.current?.focus()
   }, [editing])
 
   useLayoutEffect(() => {
-    if (!statusOpen) {
-      setMenuPos(null)
-      return
-    }
+    if (!statusOpen) return
     function place() {
       const btn = statusBtnRef.current
       if (!btn) return
       const rect = btn.getBoundingClientRect()
       setMenuPos({ top: rect.bottom + 4, left: rect.left })
     }
-    place()
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
     return () => {
@@ -152,7 +130,7 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
 
   return (
     <div
-      className={`relative rounded-2xl px-4 py-3 ring-1 transition-colors duration-100 ${
+      className={`relative rounded-2xl px-4 py-3 ring-1 ring-inset transition-colors duration-100 ${
         selected ? 'bg-surface-lowest ring-primary' : 'bg-surface-low ring-outline-variant/60'
       }`}
     >
@@ -205,7 +183,10 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
             onClick={(e) => {
               e.stopPropagation()
               onSelect()
+              setTitle(session.title)
+              setError(null)
               setStatusOpen(false)
+              setConfirmDelete(false)
               setEditing(true)
             }}
             className="flex size-8 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-variant hover:text-primary"
@@ -273,7 +254,15 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
             onSelect()
             setEditing(false)
             setConfirmDelete(false)
-            setStatusOpen((v) => !v)
+            setError(null)
+            setStatusOpen((prev) => {
+              const next = !prev
+              if (next) {
+                const rect = statusBtnRef.current?.getBoundingClientRect()
+                if (rect) setMenuPos({ top: rect.bottom + 4, left: rect.left })
+              }
+              return next
+            })
           }}
           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${sessionStatusClass(session.status)}`}
         >
@@ -290,7 +279,7 @@ export function SessionCard({ groupId, session, selected, onSelect, onUpdated, o
                 style={{ top: menuPos.top, left: menuPos.left }}
                 className="fixed z-50 min-w-[9.5rem] overflow-hidden rounded-lg bg-white py-1 shadow-[0_8px_24px_rgb(27_28_26/0.14)] ring-1 ring-outline-variant/80"
               >
-                {STATUS_OPTIONS.map((opt) => {
+                {SESSION_STATUS_OPTIONS.map((opt) => {
                   const active = session.status === opt.value
                   return (
                     <li key={opt.value} role="option" aria-selected={active}>

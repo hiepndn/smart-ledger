@@ -34,10 +34,16 @@ export function SplitScreen() {
   const [createOpen, setCreateOpen] = useState(false)
   const [createTitle, setCreateTitle] = useState('Hôm nay')
   const [createError, setCreateError] = useState<string | null>(null)
-  const [editingExpense, setEditingExpense] = useState<ExpenseDTO | null>(null)
+  const [editingState, setEditingState] = useState<{
+    sessionId: string
+    expense: ExpenseDTO
+  } | null>(null)
 
   const active = sessions.find((s) => s.id === activeId) ?? sessions[0]
+  const resolvedActiveId = active?.id ?? ''
   const expensesLocked = active?.status === 'SETTLING' || active?.status === 'ARCHIVED'
+  const editingExpense =
+    !expensesLocked && editingState?.sessionId === resolvedActiveId ? editingState.expense : null
   const expensesLockReason =
     active?.status === 'SETTLING'
       ? 'Buổi đang chốt — không thêm/sửa/xoá khoản. Đổi về “Đang mở” nếu cần chỉnh.'
@@ -45,22 +51,10 @@ export function SplitScreen() {
         ? 'Buổi đã lưu trữ — không thêm/sửa/xoá khoản.'
         : null
 
-  useEffect(() => {
-    if (!activeId && sessions[0]) setActiveId(sessions[0].id)
-  }, [sessions, activeId])
-
-  useEffect(() => {
-    setEditingExpense(null)
-  }, [activeId])
-
-  useEffect(() => {
-    if (expensesLocked) setEditingExpense(null)
-  }, [expensesLocked])
-
   const snapQuery = useQuery({
-    queryKey: queryKeys.session(groupId, activeId),
-    queryFn: () => getSession(groupId, activeId),
-    enabled: Boolean(activeId),
+    queryKey: queryKeys.session(groupId, resolvedActiveId),
+    queryFn: () => getSession(groupId, resolvedActiveId),
+    enabled: Boolean(resolvedActiveId),
   })
 
   function applySnap(snap: SessionSnapshotDTO) {
@@ -197,7 +191,7 @@ export function SplitScreen() {
         <div
           className={`mt-3 min-[900px]:mt-6 ${
             sessions.length > 2
-              ? 'max-h-[15.5rem] overflow-y-auto overscroll-contain pr-0.5 min-[900px]:max-h-[7.75rem]'
+              ? 'max-h-[15.5rem] overflow-y-auto overscroll-contain p-0.5 min-[900px]:max-h-[7.75rem]'
               : ''
           }`}
         >
@@ -207,7 +201,7 @@ export function SplitScreen() {
                 <SessionCard
                   groupId={groupId}
                   session={sess}
-                  selected={sess.id === activeId}
+                  selected={sess.id === resolvedActiveId}
                   onSelect={() => setActiveId(sess.id)}
                   onUpdated={applySnap}
                   onDeleted={onSessionDeleted}
@@ -233,11 +227,11 @@ export function SplitScreen() {
               roundingUnit={group.roundingUnit}
               locked={expensesLocked}
               lockReason={expensesLockReason}
-              editing={expensesLocked ? null : editingExpense}
-              onCancelEdit={() => setEditingExpense(null)}
+              editing={editingExpense}
+              onCancelEdit={() => setEditingState(null)}
               onSaved={(snap) => {
                 applySnap(snap)
-                setEditingExpense(null)
+                setEditingState(null)
               }}
             />
             {snap ? (
@@ -250,7 +244,7 @@ export function SplitScreen() {
                 onUpdated={applySnap}
                 onEdit={(expense) => {
                   if (expensesLocked) return
-                  setEditingExpense(expense)
+                  setEditingState({ sessionId: active.id, expense })
                   setPane('entry')
                   window.scrollTo({ top: 0, behavior: 'smooth' })
                 }}

@@ -32,7 +32,7 @@ import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { initials } from '@/shared/lib/initials'
 import { formatDong, sessionHeading } from '@/shared/lib/money'
 
-import { sessionStatusClass, sessionStatusLabel } from './SessionCard'
+import { sessionStatusClass, sessionStatusLabel } from './session-status'
 import type { GroupWorkspaceContext } from './workspace-context'
 
 export function InfoScreen() {
@@ -40,17 +40,20 @@ export function InfoScreen() {
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
+  const initialWarning =
+    (location.state as { addMemberWarning?: string } | null)?.addMemberWarning ?? null
   const [copied, setCopied] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(group.name)
   const [username, setUsername] = useState('')
-  const [showAdd, setShowAdd] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [showAdd, setShowAdd] = useState(() => Boolean(initialWarning))
+  const [error, setError] = useState<string | null>(() => initialWarning)
   const [busy, setBusy] = useState(false)
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [roundingUnit, setRoundingUnit] = useState(group.roundingUnit)
+  const [pendingRounding, setPendingRounding] = useState<number | null>(null)
   const [roundingBusy, setRoundingBusy] = useState(false)
+  const roundingUnit = pendingRounding ?? group.roundingUnit
   const groupOptimizationMode = group.optimizationMode ?? DEFAULT_OPTIMIZATION_MODE
   const [pendingMode, setPendingMode] = useState<OptimizationMode | null>(null)
   const [modeBusy, setModeBusy] = useState(false)
@@ -59,16 +62,9 @@ export function InfoScreen() {
   const isAdmin = members.some((m) => m.isMe && m.role === 'ADMIN')
 
   useEffect(() => {
-    setRoundingUnit(group.roundingUnit)
-  }, [group.roundingUnit])
-
-  useEffect(() => {
-    const warning = (location.state as { addMemberWarning?: string } | null)?.addMemberWarning
-    if (!warning) return
-    setError(warning)
-    setShowAdd(true)
+    if (!initialWarning) return
     navigate(location.pathname, { replace: true, state: null })
-  }, [location.pathname, location.state, navigate])
+  }, [initialWarning, location.pathname, navigate])
 
   async function copyCode() {
     try {
@@ -114,20 +110,19 @@ export function InfoScreen() {
 
   async function onSaveRounding(unit: number) {
     if (!isAdmin || unit === group.roundingUnit) {
-      setRoundingUnit(unit)
       return
     }
     setError(null)
     setRoundingBusy(true)
-    setRoundingUnit(unit)
+    setPendingRounding(unit)
     try {
       await updateGroupRounding(groupId, unit)
       await queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) })
       await queryClient.invalidateQueries({ queryKey: queryKeys.groups })
     } catch (err) {
-      setRoundingUnit(group.roundingUnit)
       setError(err instanceof ApiError ? err.message : 'Không đổi được đơn vị làm tròn.')
     } finally {
+      setPendingRounding(null)
       setRoundingBusy(false)
     }
   }
