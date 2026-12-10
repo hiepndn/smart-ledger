@@ -43,12 +43,13 @@ func (c *GroupController) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, dto.GroupResponse{
-		ID:           created.ID,
-		Name:         created.Name,
-		InviteCode:   created.InviteCode,
-		RoundingUnit: created.RoundingUnit,
-		MemberCount:  1,
-		SessionCount: 0,
+		ID:               created.ID,
+		Name:             created.Name,
+		InviteCode:       created.InviteCode,
+		RoundingUnit:     created.RoundingUnit,
+		OptimizationMode: string(created.OptimizationMode),
+		MemberCount:      1,
+		SessionCount:     0,
 	})
 }
 
@@ -95,19 +96,25 @@ func (c *GroupController) Rename(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, err)
 		return
 	}
-	g, err := c.svc.Rename(r.Context(), actorID, chi.URLParam(r, "groupID"), group.RenameInput{
+	in := group.RenameInput{
 		Name:         req.Name,
 		RoundingUnit: req.RoundingUnit,
-	})
+	}
+	if req.OptimizationMode != nil {
+		mode := domain.OptimizationMode(*req.OptimizationMode)
+		in.OptimizationMode = &mode
+	}
+	g, err := c.svc.Rename(r.Context(), actorID, chi.URLParam(r, "groupID"), in)
 	if err != nil {
 		httpx.Error(w, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, dto.GroupResponse{
-		ID:           g.ID,
-		Name:         g.Name,
-		InviteCode:   g.InviteCode,
-		RoundingUnit: g.RoundingUnit,
+		ID:               g.ID,
+		Name:             g.Name,
+		InviteCode:       g.InviteCode,
+		RoundingUnit:     g.RoundingUnit,
+		OptimizationMode: string(g.OptimizationMode),
 	})
 }
 
@@ -175,10 +182,11 @@ func (c *GroupController) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, dto.GroupResponse{
-		ID:           g.ID,
-		Name:         g.Name,
-		InviteCode:   g.InviteCode,
-		RoundingUnit: g.RoundingUnit,
+		ID:               g.ID,
+		Name:             g.Name,
+		InviteCode:       g.InviteCode,
+		RoundingUnit:     g.RoundingUnit,
+		OptimizationMode: string(g.OptimizationMode),
 	})
 }
 
@@ -212,10 +220,11 @@ func (c *GroupController) Join(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, dto.GroupResponse{
-		ID:           g.ID,
-		Name:         g.Name,
-		InviteCode:   g.InviteCode,
-		RoundingUnit: g.RoundingUnit,
+		ID:               g.ID,
+		Name:             g.Name,
+		InviteCode:       g.InviteCode,
+		RoundingUnit:     g.RoundingUnit,
+		OptimizationMode: string(g.OptimizationMode),
 	})
 }
 

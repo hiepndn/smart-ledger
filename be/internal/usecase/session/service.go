@@ -145,7 +145,8 @@ type CreateInput struct {
 }
 
 func (s *Service) Create(ctx context.Context, actorID, groupID string, in CreateInput) (*domain.Session, error) {
-	if _, err := s.requireMember(ctx, actorID, groupID); err != nil {
+	g, err := s.requireMember(ctx, actorID, groupID)
+	if err != nil {
 		return nil, err
 	}
 	title := strings.TrimSpace(in.Title)
@@ -155,6 +156,12 @@ func (s *Service) Create(ctx context.Context, actorID, groupID string, in Create
 	if n := utf8.RuneCountInString(title); n > 80 {
 		return nil, domain.NewError(domain.ErrValidation, "Tên buổi chơi tối đa 80 ký tự")
 	}
+	mode := g.OptimizationMode
+	switch mode {
+	case domain.OptimizationModeOneHub, domain.OptimizationModeMinTx, domain.OptimizationModeMaxOnePerPerson:
+	default:
+		mode = domain.OptimizationModeMaxOnePerPerson
+	}
 	now := s.clock.Now()
 	sess := &domain.Session{
 		ID:               s.ids.New(),
@@ -162,7 +169,7 @@ func (s *Service) Create(ctx context.Context, actorID, groupID string, in Create
 		Title:            title,
 		SessionDate:      now,
 		Status:           domain.SessionStatusOpen,
-		OptimizationMode: domain.OptimizationModeMaxOnePerPerson,
+		OptimizationMode: mode,
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}
@@ -582,6 +589,13 @@ func (s *Service) Update(ctx context.Context, actorID, groupID, sessionID string
 	}
 
 	if in.OptimizationMode != nil {
+		actor, err := s.groups.FindMemberByUser(ctx, groupID, actorID)
+		if err != nil {
+			return nil, err
+		}
+		if actor.Role != domain.MemberRoleAdmin {
+			return nil, domain.NewError(domain.ErrForbidden, "Chỉ trưởng nhóm được đổi chế độ tối ưu")
+		}
 		mode := *in.OptimizationMode
 		switch mode {
 		case domain.OptimizationModeOneHub, domain.OptimizationModeMinTx, domain.OptimizationModeMaxOnePerPerson:
@@ -647,6 +661,24 @@ func (s *Service) Update(ctx context.Context, actorID, groupID, sessionID string
 
 func (s *Service) SetMode(ctx context.Context, actorID, groupID, sessionID string, mode domain.OptimizationMode) (*Snapshot, error) {
 	return s.Update(ctx, actorID, groupID, sessionID, UpdateInput{OptimizationMode: &mode})
+}
+
+// SyncGroupOptimizationMode updates every non-archived session in the group
+// to the newly chosen group optimization mode and recalculates pending transfers.
+func (s *Service) SyncGroupOptimizationMode(ctx context.Context, actorID, groupID string, mode domain.OptimizationMode) error {
+	items, err := s.sessions.ListForGroup(ctx, groupID)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item.Session.Status == domain.SessionStatusArchived || item.Session.OptimizationMode == mode {
+			continue
+		}
+		if _, err := s.Update(ctx, actorID, groupID, item.Session.ID, UpdateInput{OptimizationMode: &mode}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) Delete(ctx context.Context, actorID, groupID, sessionID string) error {

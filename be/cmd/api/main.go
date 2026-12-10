@@ -138,6 +138,7 @@ func main() {
 		ids,
 		clock,
 	).WithNotifier(notifSvc).WithFiles(postgres.NewStorageFileRepo(db)).WithAuditor(postgres.NewAuditRepo(db))
+	groupSvc.WithModeSync(sessionSvc)
 	msgRepo := postgres.NewMessageRepo(db)
 	msgSvc := usecasemessage.NewService(groupRepo, msgRepo, notifSvc, hub, ids, clock)
 

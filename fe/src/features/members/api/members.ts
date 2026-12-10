@@ -1,4 +1,5 @@
 import { apiClient } from '@/shared/api/client'
+import type { OptimizationMode } from '@/features/sessions/api/sessions'
 
 export type MemberDTO = {
   id: string
@@ -70,8 +71,21 @@ export function renameGroup(groupId: string, name: string) {
 }
 
 export function updateGroupRounding(groupId: string, roundingUnit: number) {
-  return apiClient<{ id: string; name: string; inviteCode: string; roundingUnit: number }>(
-    `/api/v1/groups/${groupId}`,
-    { method: 'PATCH', body: { roundingUnit } },
-  )
+  return apiClient<{
+    id: string
+    name: string
+    inviteCode: string
+    roundingUnit: number
+    optimizationMode?: OptimizationMode
+  }>(`/api/v1/groups/${groupId}`, { method: 'PATCH', body: { roundingUnit } })
+}
+
+export function updateGroupOptimizationMode(groupId: string, optimizationMode: OptimizationMode) {
+  return apiClient<{
+    id: string
+    name: string
+    inviteCode: string
+    roundingUnit: number
+    optimizationMode: OptimizationMode
+  }>(`/api/v1/groups/${groupId}`, { method: 'PATCH', body: { optimizationMode } })
 }

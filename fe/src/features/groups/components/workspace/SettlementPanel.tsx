@@ -5,23 +5,20 @@ import type { MemberDTO } from '@/features/members/api/members'
 import {
   confirmTransfer,
   listCarryOverCandidates,
-  setSessionMode,
   type CarryOverCandidateDTO,
-  type OptimizationMode,
   type SessionSnapshotDTO,
 } from '@/features/sessions/api/sessions'
+import {
+  DEFAULT_OPTIMIZATION_MODE,
+  optimizationModeHint,
+  optimizationModeLabel,
+} from '@/features/groups/model/optimization'
 import { TransferPaySheet, type TransferPayTarget } from '@/features/settlements'
 import { formatDong, formatSignedDong, sessionHeading } from '@/shared/lib/money'
-import { Spinner, SpinnerLabel } from '@/shared/ui/Spinner'
+import { Spinner } from '@/shared/ui/Spinner'
 
 import { CarryOverSheet } from './CarryOverSheet'
 import { memberName } from './workspace-context'
-
-const MODE_OPTIONS: { value: OptimizationMode; label: string; hint: string }[] = [
-  { value: 'ONE_HUB', label: 'Gom 1 đầu mối', hint: 'Mọi người chuyển qua người nhận nhiều nhất' },
-  { value: 'MIN_TX', label: 'Ít lệnh nhất', hint: 'Tối thiểu số lệnh chuyển khoản' },
-  { value: 'MAX_ONE_PER_PERSON', label: 'Mỗi người 1 lệnh', hint: 'Mỗi người chỉ chuyển tối đa 1 lần' },
-]
 
 export function SettlementPanel({
   groupId,
@@ -36,31 +33,29 @@ export function SettlementPanel({
 }) {
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [modeBusy, setModeBusy] = useState(false)
-  const [pendingMode, setPendingMode] = useState<OptimizationMode | null>(null)
   const [payTarget, setPayTarget] = useState<TransferPayTarget | null>(null)
-  const [carryCandidates, setCarryCandidates] = useState<CarryOverCandidateDTO[]>([])
+  const [fetchedCarry, setFetchedCarry] = useState<{
+    sessionId: string
+    items: CarryOverCandidateDTO[]
+  } | null>(null)
   const [carryOpen, setCarryOpen] = useState(false)
   const me = snap.me
   const pending = snap.transfers.filter((t) => t.status === 'PENDING').length
   const netPositive = (me?.net ?? 0) >= 0
-  const currentMode = snap.optimizationMode ?? 'MAX_ONE_PER_PERSON'
-  const modeHint = MODE_OPTIONS.find((m) => m.value === currentMode)?.hint
-  const archived = snap.status === 'ARCHIVED'
+  const currentMode = snap.optimizationMode ?? DEFAULT_OPTIMIZATION_MODE
   const canCarry = snap.status === 'OPEN'
+  const carryCandidates =
+    canCarry && fetchedCarry?.sessionId === snap.id ? fetchedCarry.items : []
 
   useEffect(() => {
-    if (!canCarry) {
-      setCarryCandidates([])
-      return
-    }
+    if (!canCarry) return
     let cancelled = false
     void listCarryOverCandidates(groupId, snap.id)
       .then((res) => {
-        if (!cancelled) setCarryCandidates(res.candidates)
+        if (!cancelled) setFetchedCarry({ sessionId: snap.id, items: res.candidates })
       })
       .catch(() => {
-        if (!cancelled) setCarryCandidates([])
+        if (!cancelled) setFetchedCarry({ sessionId: snap.id, items: [] })
       })
     return () => {
       cancelled = true
@@ -77,22 +72,6 @@ export function SettlementPanel({
       setError(err instanceof ApiError ? err.message : 'Không xác nhận được.')
     } finally {
       setBusyId(null)
-    }
-  }
-
-  async function onModeChange(mode: OptimizationMode) {
-    if (mode === currentMode || archived || modeBusy) return
-    setError(null)
-    setPendingMode(mode)
-    setModeBusy(true)
-    try {
-      const next = await setSessionMode(groupId, snap.id, mode)
-      onUpdated(next)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không đổi chế độ được.')
-    } finally {
-      setModeBusy(false)
-      setPendingMode(null)
     }
   }
 
@@ -198,36 +177,9 @@ export function SettlementPanel({
             </span>
           ) : null}
         </div>
-
-        <div
-          className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-surface-low p-1 ring-1 ring-outline-variant/60"
-          role="group"
-          aria-label="Chế độ tối ưu"
-        >
-          {MODE_OPTIONS.map((opt) => {
-            const active = opt.value === currentMode
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                disabled={archived || modeBusy}
-                onClick={() => void onModeChange(opt.value)}
-                className={`rounded-lg px-1.5 py-2 text-center text-[11px] font-semibold leading-tight transition ${
-                  active
-                    ? 'bg-surface-lowest text-primary shadow-sm ring-1 ring-outline-variant/80'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                } disabled:opacity-50`}
-              >
-                {modeBusy && pendingMode === opt.value ? (
-                  <SpinnerLabel loading label={opt.label} loadingLabel="Đang đổi…" />
-                ) : (
-                  opt.label
-                )}
-              </button>
-            )
-          })}
-        </div>
-        {modeHint ? <p className="mt-2 text-[11px] text-on-surface-variant">{modeHint}</p> : null}
+        <p className="mt-1 text-xs text-on-surface-variant">
+          {optimizationModeLabel(currentMode)} · {optimizationModeHint(currentMode)}
+        </p>
 
         {snap.transfers.length === 0 ? (
           <p className="mt-3 text-sm text-on-surface-variant">Chưa có lệnh chuyển. Thêm khoản chia để tính.</p>
@@ -355,7 +307,7 @@ export function SettlementPanel({
           onClose={() => setCarryOpen(false)}
           onApplied={(next) => {
             onUpdated(next)
-            setCarryCandidates([])
+            setFetchedCarry({ sessionId: snap.id, items: [] })
           }}
         />
       ) : null}

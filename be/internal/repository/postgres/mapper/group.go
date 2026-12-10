@@ -5,19 +5,29 @@ import (
 	"smartsplit/internal/repository/postgres/model"
 )
 
+func optimizationModeOrDefault(raw string) domain.OptimizationMode {
+	switch domain.OptimizationMode(raw) {
+	case domain.OptimizationModeOneHub, domain.OptimizationModeMinTx, domain.OptimizationModeMaxOnePerPerson:
+		return domain.OptimizationMode(raw)
+	default:
+		return domain.OptimizationModeMaxOnePerPerson
+	}
+}
+
 func GroupToDomain(m *model.Group) *domain.Group {
 	if m == nil {
 		return nil
 	}
 	return &domain.Group{
-		ID:           m.ID,
-		Name:         m.Name,
-		InviteCode:   m.InviteCode,
-		RoundingUnit: m.RoundingUnit,
-		CreatedByID:  m.CreatedByID,
-		CreatedAt:    m.CreatedAt,
-		UpdatedAt:    m.UpdatedAt,
-		DeletedAt:    m.DeletedAt,
+		ID:               m.ID,
+		Name:             m.Name,
+		InviteCode:       m.InviteCode,
+		RoundingUnit:     m.RoundingUnit,
+		OptimizationMode: optimizationModeOrDefault(m.OptimizationMode),
+		CreatedByID:      m.CreatedByID,
+		CreatedAt:        m.CreatedAt,
+		UpdatedAt:        m.UpdatedAt,
+		DeletedAt:        m.DeletedAt,
 	}
 }
 
@@ -26,14 +36,15 @@ func GroupToModel(d *domain.Group) *model.Group {
 		return nil
 	}
 	return &model.Group{
-		ID:           d.ID,
-		Name:         d.Name,
-		InviteCode:   d.InviteCode,
-		RoundingUnit: d.RoundingUnit,
-		CreatedByID:  d.CreatedByID,
-		CreatedAt:    d.CreatedAt,
-		UpdatedAt:    d.UpdatedAt,
-		DeletedAt:    d.DeletedAt,
+		ID:               d.ID,
+		Name:             d.Name,
+		InviteCode:       d.InviteCode,
+		RoundingUnit:     d.RoundingUnit,
+		OptimizationMode: string(optimizationModeOrDefault(string(d.OptimizationMode))),
+		CreatedByID:      d.CreatedByID,
+		CreatedAt:        d.CreatedAt,
+		UpdatedAt:        d.UpdatedAt,
+		DeletedAt:        d.DeletedAt,
 	}
 }
 

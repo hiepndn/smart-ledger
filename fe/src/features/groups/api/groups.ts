@@ -1,10 +1,12 @@
 import { apiClient } from '@/shared/api/client'
+import type { OptimizationMode } from '@/features/sessions/api/sessions'
 
 export type GroupDTO = {
   id: string
   name: string
   inviteCode: string
   roundingUnit: number
+  optimizationMode?: OptimizationMode
   memberCount: number
   sessionCount: number
   netMinor: number

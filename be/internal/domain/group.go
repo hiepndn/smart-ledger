@@ -21,14 +21,15 @@ func (s MemberStatus) IsActive() bool {
 }
 
 type Group struct {
-	ID           string
-	Name         string
-	InviteCode   string
-	RoundingUnit int
-	CreatedByID  string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    *time.Time
+	ID               string
+	Name             string
+	InviteCode       string
+	RoundingUnit     int
+	OptimizationMode OptimizationMode
+	CreatedByID      string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	DeletedAt        *time.Time
 }
 
 type GroupListItem struct {

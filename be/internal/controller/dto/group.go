@@ -8,13 +8,14 @@ type CreateGroupRequest struct {
 }
 
 type GroupResponse struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	InviteCode   string `json:"inviteCode"`
-	RoundingUnit int    `json:"roundingUnit"`
-	MemberCount  int    `json:"memberCount"`
-	SessionCount int    `json:"sessionCount"`
-	NetMinor     int64  `json:"netMinor"`
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	InviteCode       string `json:"inviteCode"`
+	RoundingUnit     int    `json:"roundingUnit"`
+	OptimizationMode string `json:"optimizationMode"`
+	MemberCount      int    `json:"memberCount"`
+	SessionCount     int    `json:"sessionCount"`
+	NetMinor         int64  `json:"netMinor"`
 }
 
 type GroupListResponse struct {
@@ -22,13 +23,18 @@ type GroupListResponse struct {
 }
 
 func GroupFromListItem(item domain.GroupListItem) GroupResponse {
+	mode := item.Group.OptimizationMode
+	if mode == "" {
+		mode = domain.OptimizationModeMaxOnePerPerson
+	}
 	return GroupResponse{
-		ID:           item.Group.ID,
-		Name:         item.Group.Name,
-		InviteCode:   item.Group.InviteCode,
-		RoundingUnit: item.Group.RoundingUnit,
-		MemberCount:  item.MemberCount,
-		SessionCount: item.SessionCount,
-		NetMinor:     item.NetMinor,
+		ID:               item.Group.ID,
+		Name:             item.Group.Name,
+		InviteCode:       item.Group.InviteCode,
+		RoundingUnit:     item.Group.RoundingUnit,
+		OptimizationMode: string(mode),
+		MemberCount:      item.MemberCount,
+		SessionCount:     item.SessionCount,
+		NetMinor:         item.NetMinor,
 	}
 }

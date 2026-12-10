@@ -58,6 +58,7 @@ export function TransferPaySheet({
   const payee = members.find((m) => m.id === transfer.toMemberId) ?? null
   const payer = members.find((m) => m.id === transfer.fromMemberId) ?? null
   const me = members.find((m) => m.isMe)
+  const isPayer = Boolean(me && me.id === transfer.fromMemberId)
   const canAttach =
     me?.id === transfer.fromMemberId || me?.id === transfer.toMemberId
 
@@ -266,7 +267,7 @@ export function TransferPaySheet({
           <p className="mt-4 rounded-xl bg-success-container/70 px-3.5 py-2.5 text-xs font-medium text-on-success-container ring-1 ring-success/20">
             Khoản này đã được xác nhận chuyển xong.
           </p>
-        ) : canDynamic && payee?.bankBin && payee.accountNo ? (
+        ) : isPayer && canDynamic && payee?.bankBin && payee.accountNo ? (
           <QuickBankTransferBar
             bankBin={payee.bankBin}
             accountNo={payee.accountNo}

@@ -3,14 +3,15 @@ package model
 import "time"
 
 type Group struct {
-	ID           string    `gorm:"type:text;primaryKey"`
-	Name         string    `gorm:"type:text;not null"`
-	InviteCode   string    `gorm:"type:text;uniqueIndex;not null"`
-	RoundingUnit int       `gorm:"type:integer;not null;default:1;check:rounding_unit > 0"`
-	CreatedByID  string    `gorm:"type:text;not null;index"`
-	CreatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	DeletedAt    *time.Time `gorm:"type:timestamptz;index"`
+	ID               string     `gorm:"type:text;primaryKey"`
+	Name             string     `gorm:"type:text;not null"`
+	InviteCode       string     `gorm:"type:text;uniqueIndex;not null"`
+	RoundingUnit     int        `gorm:"type:integer;not null;default:1;check:rounding_unit > 0"`
+	OptimizationMode string     `gorm:"type:text;not null;default:MAX_ONE_PER_PERSON;check:optimization_mode IN ('ONE_HUB','MIN_TX','MAX_ONE_PER_PERSON')"`
+	CreatedByID      string     `gorm:"type:text;not null;index"`
+	CreatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	DeletedAt        *time.Time `gorm:"type:timestamptz;index"`
 
 	CreatedBy User          `gorm:"foreignKey:CreatedByID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	Members   []GroupMember `gorm:"foreignKey:GroupID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`

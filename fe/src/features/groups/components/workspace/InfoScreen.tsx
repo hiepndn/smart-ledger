@@ -10,15 +10,24 @@ import {
   leaveGroup,
   removeMember,
   renameGroup,
+  updateGroupOptimizationMode,
   updateGroupRounding,
 } from '@/features/members/api/members'
+import {
+  DEFAULT_OPTIMIZATION_MODE,
+  OPTIMIZATION_MODE_OPTIONS,
+  optimizationModeHint,
+  optimizationModeLabel,
+} from '@/features/groups/model/optimization'
 import { roundingUnitHelp, roundingUnitLabel } from '@/features/groups/model/rounding'
 import { roundingUnits } from '@/features/groups/model/schema'
+import type { OptimizationMode } from '@/features/sessions/api/sessions'
 import { queryKeys } from '@/shared/api/query-keys'
 import { routes } from '@/shared/config/routes'
 import { BackLink } from '@/shared/ui/BackLink'
 import { BusyOverlay } from '@/shared/ui/BusyOverlay'
 import { Button } from '@/shared/ui/Button'
+import { SelectField } from '@/shared/ui/SelectField'
 import { SpinnerLabel } from '@/shared/ui/Spinner'
 import { initials } from '@/shared/lib/initials'
 import { formatDong, sessionHeading } from '@/shared/lib/money'
@@ -42,6 +51,10 @@ export function InfoScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [roundingUnit, setRoundingUnit] = useState(group.roundingUnit)
   const [roundingBusy, setRoundingBusy] = useState(false)
+  const groupOptimizationMode = group.optimizationMode ?? DEFAULT_OPTIMIZATION_MODE
+  const [pendingMode, setPendingMode] = useState<OptimizationMode | null>(null)
+  const [modeBusy, setModeBusy] = useState(false)
+  const optimizationMode = pendingMode ?? groupOptimizationMode
 
   const isAdmin = members.some((m) => m.isMe && m.role === 'ADMIN')
 
@@ -116,6 +129,28 @@ export function InfoScreen() {
       setError(err instanceof ApiError ? err.message : 'Không đổi được đơn vị làm tròn.')
     } finally {
       setRoundingBusy(false)
+    }
+  }
+
+  async function onSaveOptimizationMode(mode: OptimizationMode) {
+    if (!isAdmin || mode === groupOptimizationMode) {
+      return
+    }
+    setError(null)
+    setModeBusy(true)
+    setPendingMode(mode)
+    try {
+      await updateGroupOptimizationMode(groupId, mode)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.groups }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessions(groupId) }),
+      ])
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không đổi được chế độ tối ưu.')
+    } finally {
+      setPendingMode(null)
+      setModeBusy(false)
     }
   }
 
@@ -230,6 +265,43 @@ export function InfoScreen() {
           </span>
           <span className="text-[11px] text-on-surface-variant">Chỉ trưởng nhóm được đổi</span>
         </div>
+      )}
+    </section>
+  )
+
+  const optimizationCard = (
+    <section className="rounded-2xl bg-surface-lowest p-4 ring-1 ring-outline-variant/70">
+      <p className="text-xs font-medium tracking-wide text-on-surface-variant uppercase">
+        Kết quả thu chi tối ưu
+      </p>
+      {isAdmin ? (
+        <div className="mt-3">
+          <SelectField
+            label="Chế độ tính lệnh chuyển khoản"
+            value={optimizationMode}
+            disabled={modeBusy || busy}
+            options={OPTIMIZATION_MODE_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+            }))}
+            hint={
+              modeBusy
+                ? 'Đang áp dụng và tính lại các buổi đang mở…'
+                : `${optimizationModeHint(optimizationMode)} Áp dụng cho buổi hiện tại và các buổi mới.`
+            }
+            onChange={(value) => void onSaveOptimizationMode(value as OptimizationMode)}
+          />
+        </div>
+      ) : (
+        <>
+          <p className="mt-1 text-xs text-on-surface-variant">{optimizationModeHint(optimizationMode)}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-10 items-center rounded-full bg-primary px-3.5 text-sm font-medium text-on-primary">
+              {optimizationModeLabel(optimizationMode)}
+            </span>
+            <span className="text-[11px] text-on-surface-variant">Chỉ trưởng nhóm được đổi</span>
+          </div>
+        </>
       )}
     </section>
   )
@@ -399,12 +471,14 @@ export function InfoScreen() {
         <div className="space-y-4">
           <div className="min-[900px]:hidden">{inviteCard}</div>
           <div className="min-[900px]:hidden">{roundingCard}</div>
+          <div className="min-[900px]:hidden">{optimizationCard}</div>
           {memberList}
           <div className="min-[900px]:hidden">{sessionList}</div>
         </div>
         <div className="hidden space-y-4 min-[900px]:block">
           {inviteCard}
           {roundingCard}
+          {optimizationCard}
           {sessionList}
           <div className="space-y-2">
             <button

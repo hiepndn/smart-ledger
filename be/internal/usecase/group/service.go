@@ -42,13 +42,23 @@ type GroupStore interface {
 	UpdateMemberStatus(ctx context.Context, id string, status domain.MemberStatus) error
 }
 
+type ModeSyncer interface {
+	SyncGroupOptimizationMode(ctx context.Context, actorID, groupID string, mode domain.OptimizationMode) error
+}
+
 type Service struct {
-	groups GroupStore
-	users  UserLookup
-	notify usecase.Notifier
-	tx     usecase.TxManager
-	ids    usecase.IDGenerator
-	clock  usecase.Clock
+	groups   GroupStore
+	users    UserLookup
+	notify   usecase.Notifier
+	tx       usecase.TxManager
+	ids      usecase.IDGenerator
+	clock    usecase.Clock
+	modeSync ModeSyncer
+}
+
+func (s *Service) WithModeSync(syncer ModeSyncer) *Service {
+	s.modeSync = syncer
+	return s
 }
 
 func NewService(
@@ -88,12 +98,13 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (*
 	err = s.tx.WithTx(ctx, func(ctx context.Context) error {
 		now := s.clock.Now()
 		g := &domain.Group{
-			ID:           s.ids.New(),
-			Name:         name,
-			RoundingUnit: rounding,
-			CreatedByID:  actorID,
-			CreatedAt:    now,
-			UpdatedAt:    now,
+			ID:               s.ids.New(),
+			Name:             name,
+			RoundingUnit:     rounding,
+			OptimizationMode: domain.OptimizationModeMaxOnePerPerson,
+			CreatedByID:      actorID,
+			CreatedAt:        now,
+			UpdatedAt:        now,
 		}
 		var last error
 		for i := 0; i < 8; i++ {
@@ -352,8 +363,9 @@ func (s *Service) DeclineInvite(ctx context.Context, actorID, groupID string) er
 }
 
 type RenameInput struct {
-	Name         string
-	RoundingUnit *int
+	Name             string
+	RoundingUnit     *int
+	OptimizationMode *domain.OptimizationMode
 }
 
 func (s *Service) Rename(ctx context.Context, actorID, groupID string, in RenameInput) (*domain.Group, error) {
@@ -389,9 +401,23 @@ func (s *Service) Rename(ctx context.Context, actorID, groupID string, in Rename
 			changed = true
 		}
 	}
+	modeChanged := false
+	if in.OptimizationMode != nil {
+		mode := *in.OptimizationMode
+		switch mode {
+		case domain.OptimizationModeOneHub, domain.OptimizationModeMinTx, domain.OptimizationModeMaxOnePerPerson:
+		default:
+			return nil, domain.NewError(domain.ErrValidation, "Chế độ tối ưu không hợp lệ")
+		}
+		if g.OptimizationMode != mode {
+			g.OptimizationMode = mode
+			changed = true
+			modeChanged = true
+		}
+	}
 	if !changed {
 		// Require at least one field when caller intended an update with empty/invalid payload.
-		if strings.TrimSpace(in.Name) == "" && in.RoundingUnit == nil {
+		if strings.TrimSpace(in.Name) == "" && in.RoundingUnit == nil && in.OptimizationMode == nil {
 			return nil, domain.NewError(domain.ErrValidation, "Không có thay đổi")
 		}
 		return g, nil
@@ -399,6 +425,11 @@ func (s *Service) Rename(ctx context.Context, actorID, groupID string, in Rename
 	g.UpdatedAt = s.clock.Now()
 	if err := s.groups.UpdateGroup(ctx, g); err != nil {
 		return nil, err
+	}
+	if modeChanged && s.modeSync != nil {
+		if err := s.modeSync.SyncGroupOptimizationMode(ctx, actorID, groupID, g.OptimizationMode); err != nil {
+			return nil, err
+		}
 	}
 	return g, nil
 }

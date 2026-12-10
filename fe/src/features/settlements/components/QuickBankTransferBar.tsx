@@ -32,6 +32,7 @@ export function QuickBankTransferBar({
   const [apps, setApps] = useState<BankAppOption[]>(FALLBACK_BANK_APPS)
   const [selected, setSelected] = useState<BankAppOption | null>(() => readPreferredBankApp())
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [warningOpen, setWarningOpen] = useState(false)
   const [launchOnPick, setLaunchOnPick] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -75,6 +76,7 @@ export function QuickBankTransferBar({
   }, [apps, query])
 
   function openPicker(launchAfter: boolean) {
+    setWarningOpen(false)
     setQuery('')
     setLaunchOnPick(launchAfter)
     setPickerOpen(true)
@@ -85,6 +87,9 @@ export function QuickBankTransferBar({
     savePreferredBankApp(app)
     setPickerOpen(false)
     setLaunchOnPick(false)
+    if (!app.autofill) {
+      setWarningOpen(true)
+    }
   }
 
   return (
@@ -113,7 +118,7 @@ export function QuickBankTransferBar({
             </button>
           </div>
 
-          {deeplinkUrl ? (
+          {selected && selected.autofill && deeplinkUrl ? (
             <a
               href={deeplinkUrl}
               target="_blank"
@@ -122,6 +127,14 @@ export function QuickBankTransferBar({
             >
               Chuyển khoản
             </a>
+          ) : selected ? (
+            <button
+              type="button"
+              onClick={() => setWarningOpen(true)}
+              className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary-container active:scale-[0.98]"
+            >
+              Chuyển khoản
+            </button>
           ) : (
             <button
               type="button"
@@ -132,24 +145,6 @@ export function QuickBankTransferBar({
             </button>
           )}
         </div>
-
-        {selected && !selected.autofill ? (
-          <div className="mt-2.5 flex items-center justify-between gap-2.5 border-t border-outline-variant/45 pt-2.5">
-            <p className="min-w-0 flex-1 text-[11px] leading-snug text-on-surface-variant">
-              Ứng dụng này chưa hỗ trợ tự điền — bạn có thể lưu ảnh QR để quét trong app.
-            </p>
-            {onSaveQr ? (
-              <button
-                type="button"
-                disabled={saveBusy}
-                onClick={onSaveQr}
-                className="shrink-0 rounded-full bg-surface-lowest px-3 py-1.5 text-[11px] font-semibold text-primary ring-1 ring-outline-variant/70 transition hover:bg-surface-variant/50 active:scale-[0.98] disabled:opacity-50"
-              >
-                {saveBusy ? 'Đang lưu…' : savedQr ? 'Đã lưu' : 'Lưu ảnh QR'}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
       </div>
 
       {pickerOpen ? (
@@ -202,16 +197,17 @@ export function QuickBankTransferBar({
               ) : (
                 filteredApps.map((app) => {
                   const isActive = selected?.appId === app.appId
-                  const rowHref = launchOnPick
-                    ? buildVietQRDeepLink({
-                        appId: app.appId,
-                        bankBin,
-                        accountNo,
-                        amount,
-                        addInfo,
-                        accountName,
-                      })
-                    : null
+                  const rowHref =
+                    launchOnPick && app.autofill
+                      ? buildVietQRDeepLink({
+                          appId: app.appId,
+                          bankBin,
+                          accountNo,
+                          amount,
+                          addInfo,
+                          accountName,
+                        })
+                      : null
                   const rowClass = `flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                     isActive
                       ? 'bg-surface-variant/70 ring-1 ring-primary/40'
@@ -260,6 +256,92 @@ export function QuickBankTransferBar({
                 })
               )}
             </ul>
+          </div>
+        </div>
+      ) : null}
+
+      {warningOpen && selected && !selected.autofill ? (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+          role="alertdialog"
+          aria-modal
+          aria-labelledby="bank-manual-warning-title"
+          onClick={() => setWarningOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-t-3xl bg-surface-lowest p-5 shadow-card sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <BankLogo app={selected} size="md" />
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex rounded-full bg-warning-container px-2 py-0.5 text-[10px] font-semibold text-on-warning-container">
+                  Chưa hỗ trợ tự điền
+                </span>
+                <h3
+                  id="bank-manual-warning-title"
+                  className="mt-1 font-display text-base font-bold text-on-surface"
+                >
+                  {selected.appName} không tự điền từ web
+                </h3>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-on-surface-variant">
+              {selected.appName} hiện chưa hỗ trợ nhận sẵn STK và số tiền khi mở từ web. Bạn hãy{' '}
+              <span className="font-semibold text-on-surface">tải mã QR</span> rồi mở {selected.appName}{' '}
+              → <span className="font-semibold text-on-surface">Quét QR từ thư viện</span> để tự điền đủ số tiền & nội dung.
+            </p>
+
+            <div className="mt-4 flex flex-col gap-2">
+              {onSaveQr ? (
+                <button
+                  type="button"
+                  disabled={saveBusy}
+                  onClick={onSaveQr}
+                  className={`inline-flex h-11 w-full items-center justify-center rounded-full px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${
+                    savedQr
+                      ? 'bg-success-container text-on-success-container ring-1 ring-success/25'
+                      : 'bg-primary text-on-primary shadow-sm hover:bg-primary-container'
+                  }`}
+                >
+                  {saveBusy ? 'Đang tải mã QR…' : savedQr ? 'Đã lưu mã QR ✓' : 'Tải mã QR'}
+                </button>
+              ) : null}
+
+              {deeplinkUrl ? (
+                <a
+                  href={deeplinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setWarningOpen(false)}
+                  className={`inline-flex h-11 w-full items-center justify-center rounded-full px-4 text-sm font-semibold transition active:scale-[0.98] ${
+                    savedQr
+                      ? 'bg-primary text-on-primary shadow-sm hover:bg-primary-container'
+                      : 'bg-surface-high text-on-surface hover:bg-surface-highest'
+                  }`}
+                >
+                  {savedQr ? `Mở ${selected.appName} ngay` : `Vẫn mở ${selected.appName}`}
+                </a>
+              ) : null}
+            </div>
+
+            <div className="mt-3 flex items-center justify-between text-xs">
+              <button
+                type="button"
+                onClick={() => openPicker(false)}
+                className="font-semibold text-primary"
+              >
+                Đổi ngân hàng khác
+              </button>
+              <button
+                type="button"
+                onClick={() => setWarningOpen(false)}
+                className="font-medium text-on-surface-variant"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
